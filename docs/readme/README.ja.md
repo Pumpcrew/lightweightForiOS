@@ -19,11 +19,13 @@ Web 向けの 2.5D キャラクタープレイヤー [LivLiv Player](https://git
 
 ## 機能
 
-- **キャラクター**: 同梱キャラクター 21 体
+- **キャラクター**: 同梱キャラクター 23 体 (LivLiv Player 0.7.4)
 - **読み込み**: アプリの Documents フォルダに入れたフォルダやファイルを選ぶと、開けるかどうかを先に確認してから読み込みます。開けない場合は、選択・コピーできるテキストビューの Alert に理由を表示します。
+- **変換**: レイヤー付きの `.psd`、`.k2d`、パーツ画像のフォルダや ZIP は、一度 `.livliv` に変換して書類に保存してから開きます。
 - Documents フォルダの場所: iPhone・iPad・Vision Pro では ファイル App › このiPhone内 › livlivIOSPlayer、Mac では 読み込み の「Finder で Documents フォルダを開く」。「ほかの場所から選択…」で別の場所のフォルダやファイルも開けます。
 - 表情、アクション、居眠り。キャラクターはポインタを目で追い、タップすると揺れる部分が弾み、ピンチで拡大できます。
 - マイクや音声ファイルによる**リップシンク**、TrueDepth 搭載の iPhone・iPad での**フェイストラッキング**
+- **パフォーマンス**: フレームレート (自動, バッテリー節約, 標準, なめらか). 自動は低電力モードのときや端末が温かくなるとフレームレートを下げ、熱いときはエフェクトをオフにします。
 - **設定**: 動き、解像度、フェイストラッキング、オープンソースライセンス ›「ライセンスと商標」
 
 ## 対応形式
@@ -31,6 +33,7 @@ Web 向けの 2.5D キャラクタープレイヤー [LivLiv Player](https://git
 - LivLiv モデルフォルダ（`model.json` + `textures/`）、`.livliv` / `.zip`
 - `.vrm` / `.glb`（VRM 0.x / 1.0）。Blender 用 VRM Add-on で書き出したファイルを含む
 - PNGTuber フォルダ: `closed.png`、`open.png`（任意: `blink.png`、`blink-open.png`、`name.txt`）
+- 読み込み時に変換: `.psd`, `.k2d`, `.mbtk`, `rig.json`, `rig_manifest.json`, `rig_config.json`, `project.json`, `model.js`, PNG
 
 再生できないファイル（メッシュのない VRM、Draco / Meshopt / KTX2 圧縮、大きすぎる画像）は理由を示して拒否します。
 
@@ -54,7 +57,8 @@ Config/                        Info.plist, macOS sandbox entitlements
 Packages/LivLivKit/            Swift package
   Sources/LivLivCore/          pure Swift: formats, rig, motion, lip sync, glTF/VRM
   Sources/LivLivKit/           Metal, RealityKit, audio, ARKit, SwiftUI views
-  Sources/LivLivSamples/       21 bundled characters (own license)
+  Sources/LivLivCore/Import/   importer: layered PSD, .k2d and part packages to LivLiv
+  Sources/LivLivSamples/       23 bundled characters (own license)
   Tests/LivLivCoreTests/       core tests (swift test)
 docs/readme/                   translations of this README
 ```
@@ -71,6 +75,7 @@ docs/readme/                   translations of this README
 | `png.ts` | `LivLivKit/CharacterStage.swift` |
 | `vrm.ts` (three.js, three-vrm) | `VRM/GLTF.swift`, `VRMModel.swift`, `VRMRig.swift`, `LivLivKit/VRMStageView.swift` |
 | `mark.ts`, `runtime/brand.ts` | `LivLivKit/Watermark.swift` |
+| `import.ts`, `import/*` | `LivLivCore/Import/*`, `LivLivKit/ImportCodec.swift`, `LivLivKit/CharacterImporter.swift` |
 
 ## テスト
 
@@ -79,7 +84,7 @@ cd Packages/LivLivKit
 swift test
 ```
 
-Linux で確認した内容: 同梱キャラクター 21 体の読み込みと各 240 フレームの再生（表情、アクション、口、虹彩のステンシル）、キーフォーム、チェーンの弾み、ZIP、リップシンク解析、VRM 0.x / 1.0 の読み込みと拒否、スキニング・モーフ・スプリングボーン、Blender 用 VRM Add-on が書き出す内容（名前だけで使われていない圧縮、`KHR_texture_transform`、サンプラー）。
+Linux で確認した内容: 同梱キャラクター 23 体の読み込みと各 240 フレームの再生（表情、アクション、口、虹彩のステンシル）、キーフォーム、チェーンの弾み、ZIP、リップシンク解析、VRM 0.x / 1.0 の読み込みと拒否、スキニング・モーフ・スプリングボーン、Blender 用 VRM Add-on が書き出す内容（名前だけで使われていない圧縮、`KHR_texture_transform`、サンプラー）。インポーターは元のインポーターのテスト入力で確認済みで、変換後の `model.json` と画像は元と一致します。
 
 ## 既知の違いと制限
 
@@ -87,9 +92,10 @@ Linux で確認した内容: 同梱キャラクター 21 体の読み込みと�
 - **VRM** のスキニングとモーフは CPU で計算し、毎フレーム LowLevelMesh に書き込みます。頂点がとても多いモデルには Release ビルドをおすすめします。
 - **フェイストラッキング**は ARKit（TrueDepth）を使うため、Mac と Vision Pro では使えません。唇のランドマークがないため、口の開きは `jawOpen` だけで決めます。
 - **visionOS**: VRM はウインドウ内に高さ約 0.36 m で立ちます。
+- **読み込み**: URL ではなく、ファイルとフォルダだけを読み込みます。
 
 ## ライセンス
 
 - コード: LivLiv Player と同じ Apache License 2.0（`livlivIOSPlayer/Resources/Legal/`）
-- 同梱キャラクター: Apache ライセンスは**適用されません**。非商用に限り、クレジット表記が必要です。Kujira と Kujira Q は CC BY-NC-SA 4.0 で、Pen にはいかなる権利も与えられていません。配布する前にアプリ内の「ライセンスと商標」をお読みください。
+- 同梱キャラクター: Apache ライセンスは**適用されません**。LivLiv Featured Characters License 1.1: クレジット表記で無料、個人は商用利用も可、企業は不可。Kujira と Kujira Q は CC BY-NC-SA 4.0 で、Pen にはいかなる権利も与えられていません。配布する前にアプリ内の「ライセンスと商標」をお読みください。
 - LivLiv の名前とロゴはどのライセンスにも含まれません。

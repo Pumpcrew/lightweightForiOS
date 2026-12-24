@@ -4,21 +4,22 @@
 
 ## 1. 이 앱의 코드
 
-- livlivIOSPlayer는 LivLiv Player(https://github.com/livliv-dev/player, 버전 0.3.0, 커밋 011b1f5)를 Swift로 포팅한 앱입니다.
+- livlivIOSPlayer는 LivLiv Player(https://github.com/livliv-dev/player, 버전 0.7.4, 커밋 1c03f9e)를 Swift로 포팅한 앱입니다.
 - 원본 LivLiv Player의 코드는 **Apache License 2.0**으로 배포됩니다. Copyright 2026 LivLiv. 이 앱은 그 조건에 따라 라이선스 전문과 NOTICE를 함께 제공합니다.
-- **변경 사항 고지(Apache License 2.0 제4조):** 원본의 TypeScript 런타임(모델 형식, 자동 리그, 물리, 아이들 모션, 립싱크 분석, 표정, 액션)을 Swift로 옮겼습니다. WebGL2 렌더러는 Metal로 다시 구현했습니다. three.js와 @pixiv/three-vrm에 의존하던 VRM 표시는 자체 glTF/VRM 로더와 RealityKit 기반 구현으로 바꿨습니다. MediaPipe 얼굴 추적은 ARKit 얼굴 추적으로 바꿨습니다.
+- **변경 사항 고지(Apache License 2.0 제4조):** 원본의 TypeScript 런타임(모델 형식, 자동 리그, 물리, 아이들 모션, 립싱크 분석, 표정, 액션)을 Swift로 옮겼습니다. WebGL2 렌더러는 Metal로 다시 구현했습니다. three.js와 @pixiv/three-vrm에 의존하던 VRM 표시는 자체 glTF/VRM 로더와 RealityKit 기반 구현으로 바꿨습니다. MediaPipe 얼굴 추적은 ARKit 얼굴 추적으로 바꿨습니다. 레이어 파츠 패키지(레이어 PSD, .k2d, 파츠 목록 폴더) 가져오기 기능을 Swift로 다시 작성했고, 그림의 디코딩과 인코딩은 브라우저 캔버스 대신 ImageIO를 씁니다. 배터리와 발열(저전력 모드, 열 상태)에 따라 프레임 속도와 효과를 낮추는 프레임 조절을 추가했습니다.
 - 이 앱이 쓰는 Apple 프레임워크(SwiftUI, Metal, RealityKit, AVFoundation, ARKit, ImageIO 등)는 Apple SDK의 일부이며 별도의 오픈 소스 구성요소가 아닙니다. 외부 오픈 소스 라이브러리는 포함하지 않습니다.
 
-## 2. 동봉된 캐릭터 (21종)
+## 2. 동봉된 캐릭터 (23종)
 
 동봉된 캐릭터에는 **Apache License가 적용되지 않습니다.**
 
-### LivLiv Featured Characters License 1.0 (Kujira, Kujira Q, Pen을 제외한 18종)
+### LivLiv Featured Characters License 1.1 (Kujira, Kujira Q, Pen을 제외한 20종)
 
-- **허용:** 비상업적 용도의 무료 사용(개인 방송, 영상, 시연, 학습, 테스트, 연구, 오픈 소스 프로젝트)과 개인 용도의 수정
-- **출처 표기 필수:** "Characters: LivLiv (livliv.ai)" (캐릭터: LivLiv(livliv.ai))
-- **금지:** 판매, 캐릭터나 텍스처의 단독 재배포(수정본 포함), 상업적 이용(광고, 제품 홍보, 유료 앱이나 서비스, 굿즈 등), AI 모델 학습이나 미세 조정, 성인·폭력·차별·사기·정치 선전 콘텐츠에 사용
-- **재배포:** LivLiv Stage나 LivLiv Player 저장소(또는 그 포크)와 함께, 라이선스를 붙여 원본 그대로 배포하는 경우만 허용됩니다. 이 앱을 App Store 등으로 배포하거나 유료·광고·인앱 결제가 있는 앱에 넣으려면, **배포 전에 LivLiv(admin@livliv.ai)의 허락을 받거나 동봉 캐릭터를 빼야 합니다.**
+- **허용:** LivLiv Stage, LivLiv Player 또는 다른 소프트웨어에서의 무료 사용(개인 방송, 영상, 시연, 학습, 테스트, 연구, 오픈 소스 프로젝트)과 개인 용도의 수정
+- **개인의 상업적 이용(1.1에서 추가):** 방송·영상의 플랫폼 수익(광고 수익, 후원, 멤버십), 협찬 콘텐츠와 제휴 판매, 유료 콘텐츠, 직접 판매하는 게임이나 앱에 포함해 함께 배포하는 경우
+- **출처 표기:** "Characters: LivLiv (livliv.ai)" (캐릭터: LivLiv(livliv.ai)). 권장 사항이며 상업적 이용 시에는 필수입니다.
+- **금지:** 캐릭터 에셋 자체의 판매(수정 여부와 관계없이 캐릭터나 텍스처의 판매·단독 배포, 이를 이용한 굿즈 판매), 회사·단체의 상업적 이용(광고, 제품 홍보, 유료 앱이나 서비스 등. 필요하면 먼저 이메일로 문의), 캐릭터의 상표 등록이나 단독 권리 주장, AI 모델 학습·미세 조정이나 다른 캐릭터 생성에 사용, 성인·폭력·차별·사기·정치 선전 콘텐츠에 사용
+- **재배포:** LivLiv Stage나 LivLiv Player 저장소(또는 그 포크)의 일부로, 라이선스를 붙여 원본 그대로 배포할 수 있습니다. 회사나 단체가 이 앱을 App Store 등으로 배포한다면 **배포 전에 LivLiv(admin@livliv.ai)의 허락을 받거나 동봉 캐릭터를 빼야 합니다.**
 - **마스코트:** Nana(d03, d03ft)는 LivLiv의 마스코트입니다. 자신이나 다른 제품·서비스·브랜드의 이미지로 쓸 수 없고, LivLiv이 후원하거나 보증하는 것처럼 보이게 해서도 안 됩니다.
 
 ### 다른 사람의 작품에서 온 캐릭터

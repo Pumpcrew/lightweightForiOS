@@ -21,11 +21,13 @@
 
 ## الميزات
 
-- **الشخصيات**: ‏21 شخصية مضمّنة
+- **الشخصيات**: ‏23 شخصية مضمّنة (LivLiv Player 0.7.4)
 - **استيراد**: اختر مجلدًا أو ملفًا وضعته في مجلد Documents الخاص بالتطبيق. يتحقق التطبيق أولًا من قدرته على فتحه ثم يحمّله. وإن لم يستطع، يعرض تنبيه السبب في عرض نصي يمكنك تحديده ونسخه.
+- **التحويل**: يُحوَّل ملف `.psd` متعدد الطبقات أو `.k2d` أو مجلد أو ملف ZIP لصور الأجزاء مرة واحدة إلى `.livliv` في المستندات، ثم يُفتح.
 - مجلد Documents: على iPhone وiPad وVision Pro في الملفات › على الـ iPhone › livlivIOSPlayer؛ وعلى Mac عبر «فتح مجلد Documents في Finder» في استيراد. يفتح «اختيار من موقع آخر…» مجلدًا أو ملفًا من مكان آخر.
 - تعابير وحركات وغفوة. تتبع الشخصية المؤشر، وترتدّ الأجزاء المتأرجحة عند لمسها، ويمكنك التكبير بالقرص.
 - **مزامنة الشفاه** من الميكروفون أو من ملف صوتي، و**تتبّع الوجه** على iPhone أو iPad مزوّد بـ TrueDepth
+- **الأداء**: معدل الإطارات (تلقائي, توفير البطارية, قياسي, سلس). يخفّضه الوضع التلقائي في وضع الطاقة المنخفضة أو عندما يسخن الجهاز، ويوقف التأثيرات عندما يصبح ساخنًا.
 - **الإعدادات**: الحركة والدقة وتتبّع الوجه، وتراخيص المصادر المفتوحة › «التراخيص والعلامات التجارية»
 
 ## التنسيقات المدعومة
@@ -33,6 +35,7 @@
 - مجلد نموذج LivLiv ‏(`model.json` + `textures/`)، و`.livliv` / `.zip`
 - `.vrm` / `.glb` ‏(VRM 0.x / 1.0)، بما في ذلك الملفات المصدّرة بإضافة VRM Add-on لـ Blender
 - مجلد PNGTuber: ‏`closed.png` و`open.png` (اختياري: `blink.png` و`blink-open.png` و`name.txt`)
+- تُحوَّل عند الاستيراد: `.psd`, `.k2d`, `.mbtk`, `rig.json`, `rig_manifest.json`, `rig_config.json`, `project.json`, `model.js`, PNG
 
 يُرفض الملف الذي لا يمكن تشغيله (VRM بلا شبكة، أو ضغط Draco / Meshopt / KTX2، أو صور كبيرة جدًا) مع ذكر السبب.
 
@@ -56,7 +59,8 @@ Config/                        Info.plist, macOS sandbox entitlements
 Packages/LivLivKit/            Swift package
   Sources/LivLivCore/          pure Swift: formats, rig, motion, lip sync, glTF/VRM
   Sources/LivLivKit/           Metal, RealityKit, audio, ARKit, SwiftUI views
-  Sources/LivLivSamples/       21 bundled characters (own license)
+  Sources/LivLivCore/Import/   importer: layered PSD, .k2d and part packages to LivLiv
+  Sources/LivLivSamples/       23 bundled characters (own license)
   Tests/LivLivCoreTests/       core tests (swift test)
 docs/readme/                   translations of this README
 ```
@@ -73,6 +77,7 @@ docs/readme/                   translations of this README
 | `png.ts` | `LivLivKit/CharacterStage.swift` |
 | `vrm.ts` (three.js, three-vrm) | `VRM/GLTF.swift`, `VRMModel.swift`, `VRMRig.swift`, `LivLivKit/VRMStageView.swift` |
 | `mark.ts`, `runtime/brand.ts` | `LivLivKit/Watermark.swift` |
+| `import.ts`, `import/*` | `LivLivCore/Import/*`, `LivLivKit/ImportCodec.swift`, `LivLivKit/CharacterImporter.swift` |
 
 ## الاختبارات
 
@@ -81,7 +86,7 @@ cd Packages/LivLivKit
 swift test
 ```
 
-تم التحقق على Linux: قراءة الشخصيات الـ 21 المضمّنة وتشغيل 240 إطارًا من كل منها (التعابير، الحركات، الفم، استنسل القزحية)، وkeyforms، وارتداد السلاسل، وZIP، وتحليل مزامنة الشفاه، وقراءة VRM 0.x / 1.0 ورفضه، والجلد (skinning) والتحويلات (morphs) وspring bones، وما تكتبه إضافة VRM Add-on لـ Blender (ضغط مذكور غير مستخدم، و`KHR_texture_transform`، وعيّنات الأخذ).
+تم التحقق على Linux: قراءة الشخصيات الـ 23 المضمّنة وتشغيل 240 إطارًا من كل منها (التعابير، الحركات، الفم، استنسل القزحية)، وkeyforms، وارتداد السلاسل، وZIP، وتحليل مزامنة الشفاه، وقراءة VRM 0.x / 1.0 ورفضه، والجلد (skinning) والتحويلات (morphs) وspring bones، وما تكتبه إضافة VRM Add-on لـ Blender (ضغط مذكور غير مستخدم، و`KHR_texture_transform`، وعيّنات الأخذ). جرى التحقق من أداة الاستيراد بمدخلات اختبار أداة الاستيراد الأصلية: يتطابق `model.json` والصور الناتجة.
 
 ## الفروق والقيود المعروفة
 
@@ -89,11 +94,12 @@ swift test
 - في **VRM** يُحسب الجلد والتحويلات على وحدة المعالجة المركزية وتُكتب في LowLevelMesh في كل إطار. استخدم بناء Release للنماذج ذات الرؤوس الكثيرة جدًا.
 - يستخدم **تتبّع الوجه** ‏ARKit (TrueDepth)، لذا فهو غير متاح على Mac وVision Pro. ولعدم وجود معالم للشفاه، يُحدَّد فتح الفم من `jawOpen` وحده.
 - **visionOS**: يبلغ ارتفاع VRM في النافذة نحو 0.36 m.
+- **استيراد**: يقرأ الملفات والمجلدات فقط، لا عناوين URL.
 
 ## الترخيص
 
 - الشيفرة: Apache License 2.0، مثل LivLiv Player ‏(`livlivIOSPlayer/Resources/Legal/`).
-- الشخصيات المضمّنة: ترخيص Apache **لا** ينطبق عليها. للاستخدام غير التجاري فقط مع ذكر المصدر. Kujira وKujira Q مرخّصتان بـ CC BY-NC-SA 4.0، ولا يُمنح أي حق في Pen. اقرأ «التراخيص والعلامات التجارية» في التطبيق قبل توزيعه.
+- الشخصيات المضمّنة: ترخيص Apache **لا** ينطبق عليها. LivLiv Featured Characters License 1.1: مجانية مع ذكر المصدر، ويُسمح بالاستخدام التجاري للأفراد أيضًا، لا للشركات. Kujira وKujira Q مرخّصتان بـ CC BY-NC-SA 4.0، ولا يُمنح أي حق في Pen. اقرأ «التراخيص والعلامات التجارية» في التطبيق قبل توزيعه.
 - اسم LivLiv وشعاره غير مشمولين بأي ترخيص.
 
 </div>

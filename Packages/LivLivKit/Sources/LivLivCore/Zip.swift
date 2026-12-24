@@ -24,9 +24,22 @@ public enum Zip {
         #endif
     }
 
-    /// the package's files by path (no folders, no __MACOSX / ._ / .DS_Store litter)
-    public static func unzip(_ zip: Data) throws -> [String: Data] {
-        let b = [UInt8](zip)
+    /// one file entry of a package's central directory: its name and the size it claims
+    public struct Entry: Sendable { public let name: String; public let usize: Int }
+
+    /// the package's files by path (no folders, no __MACOSX / ._ / .DS_Store litter). `only`: inflate just these entries
+    /// (a studio's large archive: its manifests first, then the parts they name), every entry still checked as listed.
+    /// The bytes are read where they are (a memory-mapped file is not copied)
+    public static func unzip(_ zip: Data, only: Set<String>? = nil) throws -> [String: Data] {
+        try walk(zip, only: only, inflateEntries: true).files
+    }
+
+    /// the package's file entries, nothing inflated
+    public static func list(_ zip: Data) throws -> [Entry] { try walk(zip, only: nil, inflateEntries: false).entries }
+
+    private static func walk(_ zip: Data, only: Set<String>?, inflateEntries: Bool) throws -> (files: [String: Data], entries: [Entry]) {
+        try zip.withUnsafeBytes { raw -> ([String: Data], [Entry]) in
+        let b = raw.bindMemory(to: UInt8.self)
         func fail(_ why: String, _ code: LivLivError.Code = .invalid) -> LivLivError { LivLivError(code, "LivLiv: \(why)") }
         func u16(_ o: Int) -> Int { Int(b[o]) | Int(b[o + 1]) << 8 }
         func u32(_ o: Int) -> Int { Int(b[o]) | Int(b[o + 1]) << 8 | Int(b[o + 2]) << 16 | Int(b[o + 3]) << 24 }
@@ -40,7 +53,8 @@ public enum Zip {
         if count == 0xffff || cdSize == 0xffffffff || cdOff == 0xffffffff { throw fail("ZIP64 packages are not supported", .tooLarge) }
         if count > maxEntries { throw fail("the package has \(count) entries, more than \(maxEntries)", .tooLarge) }
         guard cdOff + cdSize <= b.count else { throw fail("the package is damaged (central directory)") }
-        var out: [String: Data] = [:]
+        var out: [String: Data] = [:], entries: [Entry] = []
+        var seen = Set<String>()
         var total = 0, o = cdOff
         for _ in 0..<count {
             guard o + 46 <= cdOff + cdSize, u32(o) == 0x02014b50 else { throw fail("the package is damaged (central directory)") }
@@ -49,7 +63,7 @@ public enum Zip {
             let nlen = u16(o + 28), elen = u16(o + 30), clen = u16(o + 32)
             let local = u32(o + 42)
             guard o + 46 + nlen <= b.count else { throw fail("the package is damaged (central directory)") }
-            let raw = String(decoding: b[(o + 46)..<(o + 46 + nlen)], as: UTF8.self)
+            let raw = String(decoding: UnsafeBufferPointer(rebasing: b[(o + 46)..<(o + 46 + nlen)]), as: UTF8.self)
             o += 46 + nlen + elen + clen
             let name = raw.replacingOccurrences(of: "\\", with: "/")
             let base = name.split(separator: "/", omittingEmptySubsequences: false).last.map(String.init) ?? name
@@ -59,7 +73,9 @@ public enum Zip {
                 throw fail("the package holds a path outside itself: \(raw)")
             }
             if flags & 1 != 0 { throw fail("\(name) is encrypted") }
-            if out[name] != nil { throw fail("\(name) is in the package twice") }
+            if !seen.insert(name).inserted { throw fail("\(name) is in the package twice") }
+            entries.append(Entry(name: name, usize: usize))
+            if !inflateEntries || (only != nil && !only!.contains(name)) { continue }
             let isKeyforms = base == "keyforms.json"
             let cap = base == "model.json" ? Limits.modelJson : isKeyforms ? Limits.keyforms : maxBytes
             total += usize
@@ -81,7 +97,8 @@ public enum Zip {
                 throw fail("\(name) uses ZIP method \(method); a package stores its files or deflates them")
             }
         }
-        return out
+        return (out, entries)
+        }
     }
 
     /// a deflated entry, never past the size its directory gives (a ZIP bomb stops there)

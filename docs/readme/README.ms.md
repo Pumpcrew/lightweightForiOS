@@ -19,11 +19,13 @@ Projek ini mengalihkan [LivLiv Player](https://github.com/livliv-dev/player), pe
 
 ## Ciri
 
-- **Watak**: 21 watak yang disertakan
+- **Watak**: 23 watak yang disertakan (LivLiv Player 0.7.4)
 - **Import**: pilih folder atau fail yang anda letakkan dalam folder Documents app. App menyemak dahulu bahawa ia boleh membukanya, kemudian memuatkannya. Jika tidak boleh, amaran menunjukkan sebabnya dalam paparan teks yang boleh dipilih dan disalin.
+- **Penukaran**: `.psd` berlapis, `.k2d`, atau folder atau ZIP gambar bahagian ditukar sekali kepada `.livliv` dalam Dokumen, kemudian dibuka.
 - Folder Documents: pada iPhone, iPad dan Vision Pro dalam Fail › Pada iPhone Saya › livlivIOSPlayer; pada Mac melalui “Buka Folder Documents dalam Finder” dalam Import. “Pilih dari Lokasi Lain…” membuka folder atau fail dari tempat lain.
 - Mimik muka, aksi dan terlelap. Watak mengikut penuding, bahagian yang berayun melantun apabila diketik, dan anda boleh mencubit untuk zum.
 - **Penyegerakan bibir** daripada mikrofon atau fail audio, dan **penjejakan muka** pada iPhone atau iPad dengan TrueDepth
+- **Prestasi**: Kadar bingkai (Automatik, Jimat bateri, Standard, Lancar). Automatik merendahkannya dalam Mod Kuasa Rendah atau apabila peranti menjadi panas, dan mematikan kesan apabila peranti panas.
 - **Seting**: pergerakan, resolusi, penjejakan muka, dan Lesen Sumber Terbuka › “Lesen dan Tanda Dagangan”
 
 ## Format yang disokong
@@ -31,6 +33,7 @@ Projek ini mengalihkan [LivLiv Player](https://github.com/livliv-dev/player), pe
 - Folder model LivLiv (`model.json` + `textures/`), `.livliv` / `.zip`
 - `.vrm` / `.glb` (VRM 0.x / 1.0), termasuk fail yang dieksport dengan VRM Add-on untuk Blender
 - Folder PNGTuber: `closed.png`, `open.png` (pilihan: `blink.png`, `blink-open.png`, `name.txt`)
+- Ditukar semasa import: `.psd`, `.k2d`, `.mbtk`, `rig.json`, `rig_manifest.json`, `rig_config.json`, `project.json`, `model.js`, PNG
 
 Fail yang tidak boleh dimainkan (VRM tanpa jejaring, pemampatan Draco / Meshopt / KTX2, imej terlalu besar) ditolak berserta sebabnya.
 
@@ -54,7 +57,8 @@ Config/                        Info.plist, macOS sandbox entitlements
 Packages/LivLivKit/            Swift package
   Sources/LivLivCore/          pure Swift: formats, rig, motion, lip sync, glTF/VRM
   Sources/LivLivKit/           Metal, RealityKit, audio, ARKit, SwiftUI views
-  Sources/LivLivSamples/       21 bundled characters (own license)
+  Sources/LivLivCore/Import/   importer: layered PSD, .k2d and part packages to LivLiv
+  Sources/LivLivSamples/       23 bundled characters (own license)
   Tests/LivLivCoreTests/       core tests (swift test)
 docs/readme/                   translations of this README
 ```
@@ -71,6 +75,7 @@ docs/readme/                   translations of this README
 | `png.ts` | `LivLivKit/CharacterStage.swift` |
 | `vrm.ts` (three.js, three-vrm) | `VRM/GLTF.swift`, `VRMModel.swift`, `VRMRig.swift`, `LivLivKit/VRMStageView.swift` |
 | `mark.ts`, `runtime/brand.ts` | `LivLivKit/Watermark.swift` |
+| `import.ts`, `import/*` | `LivLivCore/Import/*`, `LivLivKit/ImportCodec.swift`, `LivLivKit/CharacterImporter.swift` |
 
 ## Ujian
 
@@ -79,7 +84,7 @@ cd Packages/LivLivKit
 swift test
 ```
 
-Disemak pada Linux: membaca 21 watak yang disertakan dan memainkan 240 bingkai setiap satu (mimik, aksi, mulut, stensil iris), keyform, lantunan rantai, ZIP, analisis penyegerakan bibir, membaca dan menolak VRM 0.x / 1.0, skinning, morph dan spring bone, serta apa yang ditulis oleh VRM Add-on untuk Blender (pemampatan yang dinamakan tetapi tidak digunakan, `KHR_texture_transform`, sampler).
+Disemak pada Linux: membaca 23 watak yang disertakan dan memainkan 240 bingkai setiap satu (mimik, aksi, mulut, stensil iris), keyform, lantunan rantai, ZIP, analisis penyegerakan bibir, membaca dan menolak VRM 0.x / 1.0, skinning, morph dan spring bone, serta apa yang ditulis oleh VRM Add-on untuk Blender (pemampatan yang dinamakan tetapi tidak digunakan, `KHR_texture_transform`, sampler). Pengimport disemak dengan input ujian pengimport asal sendiri: `model.json` dan gambar yang ditukar adalah sepadan.
 
 ## Perbezaan dan had yang diketahui
 
@@ -87,9 +92,10 @@ Disemak pada Linux: membaca 21 watak yang disertakan dan memainkan 240 bingkai s
 - Bagi **VRM**, skinning dan morph dikira pada CPU dan ditulis ke LowLevelMesh setiap bingkai. Gunakan binaan Release untuk model yang mempunyai terlalu banyak bucu.
 - **Penjejakan muka** menggunakan ARKit (TrueDepth), jadi tidak tersedia pada Mac dan Vision Pro. Tanpa titik rujukan bibir, bukaan mulut hanya datang daripada `jawOpen`.
 - **visionOS**: VRM setinggi kira-kira 0.36 m dalam tetingkap.
+- **Import**: hanya membaca fail dan folder, bukan URL.
 
 ## Lesen
 
 - Kod: Apache License 2.0, sama seperti LivLiv Player (`livlivIOSPlayer/Resources/Legal/`).
-- Watak yang disertakan: lesen Apache **tidak** terpakai. Hanya untuk kegunaan bukan komersial, dengan atribusi. Kujira dan Kujira Q di bawah CC BY-NC-SA 4.0, dan Pen tidak diberi sebarang hak. Baca “Lesen dan Tanda Dagangan” dalam app sebelum mengedarkannya.
+- Watak yang disertakan: lesen Apache **tidak** terpakai. LivLiv Featured Characters License 1.1: percuma dengan kredit, boleh digunakan secara komersial sebagai individu, bukan sebagai syarikat. Kujira dan Kujira Q di bawah CC BY-NC-SA 4.0, dan Pen tidak diberi sebarang hak. Baca “Lesen dan Tanda Dagangan” dalam app sebelum mengedarkannya.
 - Nama dan logo LivLiv tidak diliputi oleh mana-mana lesen.

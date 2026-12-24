@@ -10,8 +10,13 @@ public final class FrameContext {
     public internal(set) var time = 0.0
     /// a face tracker drives the head this frame (lip sync then leaves the head alone)
     public var tracked = false
-    /// move the picture: x, y shares of the view (y up), s a scale
+    /// move the picture: x, y shares of the view (y up), s a scale. A full-body character keeps its feet on the ground:
+    /// x sways it from the ankles, and a move down crouches it (a little at most) instead of sinking it
     public var move = (x: 0.0, y: 0.0, s: 1.0)
+    /// a talking bob (a share of the view, <= 0), apart from move: a full-body character dips its upper body on it
+    public var talk = 0.0
+    /// the character stands on a ground line (a full-body character)
+    public internal(set) var grounded = false
     public func add(_ o: ParamOffsets) {
         for (k, v) in o where v != 0 { params[k] = clamp(params[k] + v, k.range.lowerBound, k.range.upperBound) }
     }
@@ -24,6 +29,26 @@ public protocol PoseDriver: AnyObject {
     func update(_ frame: FrameContext, _ composer: PoseComposer)
 }
 
+/// how an expression comes in: a blink across it (neutral <-> expression, while idle and not tracked) and its speed
+public struct ExpressionOptions: Sendable {
+    public var blink = false
+    /// 1: default, more is faster, 0: at once
+    public var speed: Double?
+    public init(blink: Bool = false, speed: Double? = nil) { self.blink = blink; self.speed = speed }
+}
+
+/// what the composer hands the renderer each frame
+public struct ComposedFrame {
+    public var params: Params
+    /// the picture's move from the drivers and the actions (a half-body character's sum; see Puppet.setMove)
+    public var move: (x: Double, y: Double, s: Double)
+    /// the drivers' own vertical move, the talking bob and an action's (kept apart for a full-body character)
+    public var camY: Double, talk: Double, actY: Double
+    /// the share of move.s an action asks for (approach, stepBack)
+    public var actScale: Double
+    public var expr: [String: Double]
+}
+
 public final class PoseComposer {
     /// your values for the pose and face; the composer never changes them
     public var params = Params()
@@ -32,8 +57,12 @@ public final class PoseComposer {
     public let actions = ActionPlayer()
     public private(set) var drivers: [PoseDriver] = []
     private var expr: [String: Double] = [:]
+    private var exprId: String?
+    private var exprDelay = 0.0, exprHold = 0.0, exprRate = 8.0
+    private var exprPrev: String?, exprGoing: String?
     private var smile = 0.0
     private var was = (tracked: false, mouth: 0.0)
+    private var idleGap = false
     public let frame = FrameContext()
     /// each expression's weight as shown, eased
     public private(set) var shownExpr: [String: Double] = [:]
@@ -44,6 +73,21 @@ public final class PoseComposer {
     /// 0 for a PNGTuber or a VRM). What tilts only the head (the tilt action, a tracked face's tilt) cancels it, so the
     /// head tilts on the neck instead of the upper body leaning with it
     public var bodyRollShare = 0.0 { didSet { actions.bodyRollShare = bodyRollShare } }
+    /// scales the torso's turn and lean (0..1)
+    public var bodyMotion = 1.0
+    /// the character stands on a ground line (a full-body LivLiv character)
+    public var grounded = false
+    /// 2D overlay expressions (a LivLiv character's patches): the face left waits for the new one, and a smile gives way
+    /// under the patches; a VRM crossfades its blendshapes in parallel
+    public var overlayExpressions = false
+    /// the character's own mouth sensitivity (its tuning's mouth): live lip sync scales its gain by it
+    public var mouthGain = 1.0
+    /// the feel setting blink (how often) and how long each blink holds shut (the puppet's blink hand-over)
+    public var blinkRate = 1.0
+    public var blinkHold = 0.0
+    /// a pointer holds a soft part (the idle pauses its moves and its look), a touch reaction shows (no idle smile)
+    public var holding: () -> Bool = { false }
+    public var reacting: () -> Bool = { false }
 
     public init(seed: UInt64 = UInt64.random(in: 0...UInt64.max)) { idler = IdleController(seed: seed) }
 
@@ -53,53 +97,129 @@ public final class PoseComposer {
     }
     public func remove(_ d: PoseDriver) { drivers.removeAll { $0 === d } }
 
-    /// a new character starts on a neutral face
-    public func neutral() { expr = [:]; smile = 0; shownExpr = [:]; clock = 0 }
+    /// a new character starts on a neutral face; with `keep` (the same character loaded again), it goes on with the
+    /// expression it showed, where it has it
+    public func neutral(keep: Bool = false) {
+        exprDelay = 0; exprHold = 0; exprPrev = nil; exprGoing = nil; exprRate = 8
+        if keep {
+            if let id = exprId, !available.contains(id), id != "smile" { exprId = nil }
+            expr = expr.filter { available.contains($0.key) }
+            return
+        }
+        exprId = nil; expr = [:]; smile = 0; shownExpr = [:]; clock = 0
+    }
 
-    /// shows an expression (an id from `available`), easing over from the one before; nil goes back to neutral
-    @discardableResult public func setExpression(_ id: String?, weight: Double = 1) -> Bool {
+    /// Shows an expression (an id from `available`), easing over from the one before; nil goes back to neutral. On a 2D
+    /// character the expression just left is kept while the new one comes in (3 times as fast) to min(0.72, 0.9 x its
+    /// weight), at most 0.12 s, then goes twice as fast: no neutral face shows between two expressions
+    @discardableResult public func setExpression(_ id: String?, weight: Double = 1, options: ExpressionOptions = .init()) -> Bool {
         if let id, !available.contains(id) { return false }
         let w = clamp(weight, 0, 1)
-        smile = id == "smile" ? w : 0
-        expr = id == nil || id == "smile" ? [:] : [id!: w]
+        let prevId = exprId
+        let wasShowing = prevId == "smile" ? smile > 0.02 : prevId != nil && (shownExpr[prevId!] ?? 0) > 0.02
+        let nextId = w > 0 ? id : nil
+        let sp = options.speed, instant = sp == 0
+        exprRate = instant ? .infinity : 8 * (sp.map { $0.isFinite && $0 > 0 ? clamp($0, 0.25, 4) : 1 } ?? 1)
+        if overlayExpressions && !instant && wasShowing && prevId != "smile" && nextId != nil && nextId != "smile" && nextId != prevId && w > 0.02 {
+            exprHold = 0.12; exprPrev = prevId; exprGoing = nil
+        } else { exprHold = 0; exprPrev = nil }
+        exprDelay = 0
+        if options.blink && !instant && idle && !was.tracked && !actions.away {
+            if !wasShowing && nextId != nil && w > 0.02 { idler.blink(clock - 1e-3); exprDelay = 0.08 }
+            else if wasShowing && (nextId == nil || w <= 0.02) { idler.blink(clock - 1e-3) }
+        }
+        exprId = nextId
+        smile = nextId == "smile" ? w : 0
+        expr = nextId == nil || nextId == "smile" ? [:] : [nextId!: w]
         return true
     }
-    public var currentExpression: String? { smile > 0 ? "smile" : expr.keys.first }
+    public var currentExpression: String? { exprId }
 
     public func blink() { idler.blink(clock) }
 
     /// the pose for this frame, `dt` seconds after the last one
-    public func compose(_ dt: Double) -> (params: Params, move: (x: Double, y: Double, s: Double), expr: [String: Double]) {
+    public func compose(_ dt: Double) -> ComposedFrame {
         let f = frame, A = actions
         clock += dt
         let t = clock
         idler.shown(f.params)
         f.params = params
+        idler.lv.blinkRate = blinkRate.isFinite && blinkRate >= 0 ? blinkRate : 1
+        idler.lv.blinkHold = blinkHold
+        if idle && idleGap {
+            var from = f.params
+            inRange(&from)
+            idler.resume(from, t); idleGap = false
+        } else if !idle { idleGap = true }
+        let exprShown = shownExpr.values.contains { $0 > 0.02 }
         if idle {
             idler.apply(&f.params, t, dt, busy: A.busy || was.mouth > 0.05, tracked: was.tracked,
-                        faceFree: smile == 0 && !shownExpr.values.contains { $0 > 0.02 })
+                        faceFree: smile == 0 && exprId == nil && !exprShown && !reacting(), hold: holding())
         }
-        f.dt = dt; f.time = t; f.tracked = false
+        f.dt = dt; f.time = t; f.tracked = false; f.talk = 0; f.grounded = grounded
         f.move = (0, 0, 1)
         for d in drivers { d.update(f, self) }
         was = (f.tracked, f.params.mouthOpen)
-        f.add(A.update(dt))
-        if smile > 0 { f.params.smile = max(f.params.smile, smile) }
+        A.grounded = grounded
+        A.speaking = was.mouth > 0.05
+        // the moves; a keyed move's gaze as far as the idle's ellipse (or the look's own reach)
+        var moved = A.update(dt)
+        let g = A.gaze
+        if g.x != 0 || g.y != 0 { moved[.eyeBallX, default: 0] -= g.x; moved[.eyeBallY, default: 0] -= g.y }
+        f.add(moved)
+        addGaze(&f.params, g.x, g.y)
+        let body = bodyMotion.isFinite ? clamp(bodyMotion, 0, 1) : 1
+        f.params.bodyX *= body; f.params.bodyZ *= body
+        if exprDelay > 0 { exprDelay = max(0, exprDelay - dt) }
+        let delayed = exprDelay > 0
+        let activeId = delayed ? nil : exprId
+        let faceW = overlayExpressions ? A.faceW : 0
+        let suppress = max(A.awayW, faceW), visible = 1 - suppress
+        let smileTarget = (delayed ? 0 : smile) * (1 - faceW)
+        // 2D: a smile under the expression patches shows through them as a second pair of smile eyes: it gives way
+        if overlayExpressions {
+            var cover = 0.0
+            for (k, v) in shownExpr where k != "smile" { cover = max(cover, patchAlpha(v)) }
+            if cover > 0 { f.params.smile *= 1 - cover }
+        }
+        if smileTarget > 0 { f.params.smile = max(f.params.smile, smileTarget) }
         if A.awayW > 0 { for (k, v) in A.awayPose(t) { f.params[k] += (v - f.params[k]) * A.awayW } }
+        inRange(&f.params)
+        // expressions ease in and out; dozing and live-face moves duck them. What an action shows (the shy move's shy
+        // face) comes in on top, where the character has that expression
+        let pulse = A.expr.filter { available.contains($0.key) && $0.key != "smile" }
+        let activeW = activeId != nil && activeId != "smile" ? (expr[activeId!] ?? 0) : 0
+        if let a = activeId, a != "smile", shownExpr[a] == nil { shownExpr[a] = 0 }
+        for k in pulse.keys where shownExpr[k] == nil { shownExpr[k] = 0 }
+        if exprHold > 0 {
+            exprHold = max(0, exprHold - dt)
+            let ready = activeId == nil || (shownExpr[activeId!] ?? 0) >= min(0.72, activeW * 0.9)
+            if ready || exprHold == 0 || suppress > 0.05 { exprGoing = exprPrev; exprHold = 0; exprPrev = nil }
+        }
+        let held = overlayExpressions && exprHold > 0 ? exprPrev : nil, coming = held != nil ? activeId : nil
+        for k in Array(shownExpr.keys) {
+            let isTarget = k == activeId
+            if k == held && !isTarget { continue }
+            let goal = max(isTarget ? activeW : 0, pulse[k] ?? 0) * visible
+            let r = k == coming ? 3.0 : k == exprGoing && !isTarget ? 2 : 1
+            let next = shownExpr[k]! + (goal - shownExpr[k]!) * (exprRate == .infinity ? 1 : min(1, dt * exprRate * r))
+            if k == exprGoing && (next < 0.3 || isTarget) { exprGoing = nil }
+            if !isTarget && next < 0.002 && goal == 0 { shownExpr[k] = nil } else { shownExpr[k] = next }
+        }
+        if let g = exprGoing, shownExpr[g] == nil { exprGoing = nil }
+        func finite(_ v: Double, _ d: Double) -> Double { v.isFinite ? v : d }
+        let mx = finite(f.move.x, 0), my = finite(f.move.y, 0), ms = finite(f.move.s, 1) * A.s, talk = finite(f.talk, 0)
+        return ComposedFrame(params: f.params, move: (mx, my + talk + A.y, ms), camY: my, talk: talk, actY: A.y, actScale: A.s,
+                             expr: shownExpr)
+    }
+
+    /// in range whoever set it; a value that is no number counts as not set
+    private func inRange(_ P: inout Params) {
         let defaults = Params()
         for k in ParamKey.allCases {
-            let v = f.params[k]
-            f.params[k] = v.isNaN ? defaults[k] : clamp(v, k.range.lowerBound, k.range.upperBound)
+            let v = P[k]
+            P[k] = v.isNaN ? defaults[k] : clamp(v, k.range.lowerBound, k.range.upperBound)
         }
-        // what an action shows (the shy move's shy face), where the character has that expression
-        let pulse = A.expr.filter { available.contains($0.key) && $0.key != "smile" }
-        for k in expr.keys where shownExpr[k] == nil { shownExpr[k] = 0 }
-        for k in pulse.keys where shownExpr[k] == nil { shownExpr[k] = 0 }
-        for k in Array(shownExpr.keys) {
-            let target = max(expr[k] ?? 0, pulse[k] ?? 0) * (1 - A.awayW)
-            shownExpr[k]! += (target - shownExpr[k]!) * min(1, dt * 8)
-        }
-        return (f.params, (f.move.x, f.move.y + A.y, f.move.s * A.s), shownExpr)
     }
 }
 
@@ -119,10 +239,10 @@ public final class MouthDriver: PoseDriver {
         f.params.mouthOpen = max(f.params.mouthOpen, level)
         f.params.vowel = vowel()
         if !f.tracked && motion > 0 {
-            talk.amount = motion; talk.bounce = bounce
+            talk.amount = motion; talk.bounce = bounce; talk.grounded = f.grounded
             f.add(talk.update(level, f.dt, f.params))
             if talk.pauseBlink { composer.blink() }
-            f.move.y += talk.hop
+            f.talk += talk.hop
         } else if talk.act != 0 || talk.hop != 0 { talk.reset() }
     }
 }

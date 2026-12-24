@@ -2,7 +2,7 @@ import XCTest
 @testable import LivLivCore
 
 final class LivLivCoreTests: XCTestCase {
-    static let featured = ["char06", "char07", "d01", "d02", "d03", "d03ft", "k01", "k02", "p01", "p02", "p03", "q02", "q03", "s01",
+    static let featured = ["char06", "char07", "d01", "d02", "d03", "d03ft", "k01", "k02", "f05", "f06", "f07", "f08", "p01", "p02", "p03", "s01",
                            "v01", "v03", "v04", "v05", "v06", "v07", "w01"]
 
     func fixture(_ name: String) throws -> Data {

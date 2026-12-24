@@ -19,11 +19,13 @@ Tento projekt převádí [LivLiv Player](https://github.com/livliv-dev/player), 
 
 ## Funkce
 
-- **Postavy**: 21 přiložených postav
+- **Postavy**: 23 přiložených postav (LivLiv Player 0.7.4)
 - **Importovat**: vyberte složku nebo soubor, které jste vložili do složky Documents aplikace. Aplikace nejdřív ověří, že je umí otevřít, a pak je načte. Pokud ne, upozornění ukáže důvod v textovém zobrazení, které lze označit a zkopírovat.
+- **Převod**: vrstvený `.psd`, `.k2d` nebo složka či ZIP s obrázky částí se jednou převede na `.livliv` v Dokumentech a pak otevře.
 - Složka Documents: na iPhonu, iPadu a Vision Pro v Soubory › Na mém iPhonu › livlivIOSPlayer; na Macu přes „Otevřít složku Documents ve Finderu“ v Importovat. „Vybrat z jiného umístění…“ otevře složku nebo soubor odjinud.
 - Výrazy, akce a dřímání. Postava sleduje ukazatel, houpající se části po klepnutí pruží a sevřením prstů lze přiblížit.
 - **Synchronizace rtů** z mikrofonu nebo zvukového souboru a **sledování obličeje** na iPhonu nebo iPadu s TrueDepth
+- **Výkon**: Snímková frekvence (Automaticky, Úspora baterie, Standardní, Plynulé). Automaticky ji sníží v úsporném režimu nebo když se zařízení zahřeje, a když je horké, vypne efekty.
 - **Nastavení**: pohyb, rozlišení, sledování obličeje a Licence open source › „Licence a ochranné známky“
 
 ## Podporované formáty
@@ -31,6 +33,7 @@ Tento projekt převádí [LivLiv Player](https://github.com/livliv-dev/player), 
 - Složka modelu LivLiv (`model.json` + `textures/`), `.livliv` / `.zip`
 - `.vrm` / `.glb` (VRM 0.x / 1.0), včetně souborů exportovaných VRM Add-onem pro Blender
 - Složka PNGTuber: `closed.png`, `open.png` (volitelně: `blink.png`, `blink-open.png`, `name.txt`)
+- Převedeno při importu: `.psd`, `.k2d`, `.mbtk`, `rig.json`, `rig_manifest.json`, `rig_config.json`, `project.json`, `model.js`, PNG
 
 Soubor, který nelze přehrát (VRM bez sítě, komprese Draco / Meshopt / KTX2, příliš velké obrázky), se odmítne s uvedením důvodu.
 
@@ -54,7 +57,8 @@ Config/                        Info.plist, macOS sandbox entitlements
 Packages/LivLivKit/            Swift package
   Sources/LivLivCore/          pure Swift: formats, rig, motion, lip sync, glTF/VRM
   Sources/LivLivKit/           Metal, RealityKit, audio, ARKit, SwiftUI views
-  Sources/LivLivSamples/       21 bundled characters (own license)
+  Sources/LivLivCore/Import/   importer: layered PSD, .k2d and part packages to LivLiv
+  Sources/LivLivSamples/       23 bundled characters (own license)
   Tests/LivLivCoreTests/       core tests (swift test)
 docs/readme/                   translations of this README
 ```
@@ -71,6 +75,7 @@ docs/readme/                   translations of this README
 | `png.ts` | `LivLivKit/CharacterStage.swift` |
 | `vrm.ts` (three.js, three-vrm) | `VRM/GLTF.swift`, `VRMModel.swift`, `VRMRig.swift`, `LivLivKit/VRMStageView.swift` |
 | `mark.ts`, `runtime/brand.ts` | `LivLivKit/Watermark.swift` |
+| `import.ts`, `import/*` | `LivLivCore/Import/*`, `LivLivKit/ImportCodec.swift`, `LivLivKit/CharacterImporter.swift` |
 
 ## Testy
 
@@ -79,7 +84,7 @@ cd Packages/LivLivKit
 swift test
 ```
 
-Ověřeno na Linuxu: načtení 21 přiložených postav a 240 snímků každé z nich (výrazy, akce, ústa, stencil duhovky), keyformy, pružení řetězů, ZIP, analýza pro synchronizaci rtů, načítání a odmítání VRM 0.x / 1.0, skinning, morphy a spring bones a to, co zapisuje VRM Add-on pro Blender (uvedená, ale nepoužitá komprese, `KHR_texture_transform`, samplery).
+Ověřeno na Linuxu: načtení 23 přiložených postav a 240 snímků každé z nich (výrazy, akce, ústa, stencil duhovky), keyformy, pružení řetězů, ZIP, analýza pro synchronizaci rtů, načítání a odmítání VRM 0.x / 1.0, skinning, morphy a spring bones a to, co zapisuje VRM Add-on pro Blender (uvedená, ale nepoužitá komprese, `KHR_texture_transform`, samplery). Importér byl ověřen na testovacích vstupech původního importéru: převedený `model.json` i obrázky se shodují.
 
 ## Známé rozdíly a omezení
 
@@ -87,9 +92,10 @@ Ověřeno na Linuxu: načtení 21 přiložených postav a 240 snímků každé z
 - U **VRM** se skinning a morphy počítají na CPU a v každém snímku se zapisují do LowLevelMesh. Pro modely s velmi mnoha vrcholy použijte sestavení Release.
 - **Sledování obličeje** používá ARKit (TrueDepth), takže na Macu ani na Vision Pro není k dispozici. Bez bodů rtů se otevření úst určuje jen z `jawOpen`.
 - **visionOS**: VRM je v okně vysoký asi 0,36 m.
+- **Importovat**: čte jen soubory a složky, ne URL.
 
 ## Licence
 
 - Kód: Apache License 2.0, stejně jako LivLiv Player (`livlivIOSPlayer/Resources/Legal/`).
-- Přiložené postavy: licence Apache se na ně **nevztahuje**. Pouze nekomerční použití s uvedením autora. Kujira a Kujira Q jsou pod CC BY-NC-SA 4.0 a k Pen nejsou udělena žádná práva. Před šířením si v aplikaci přečtěte „Licence a ochranné známky“.
+- Přiložené postavy: licence Apache se na ně **nevztahuje**. LivLiv Featured Characters License 1.1: zdarma s uvedením autora, komerčně i jako jednotlivec, ne jako firma. Kujira a Kujira Q jsou pod CC BY-NC-SA 4.0 a k Pen nejsou udělena žádná práva. Před šířením si v aplikaci přečtěte „Licence a ochranné známky“.
 - Název a logo LivLiv nepokrývá žádná licence.

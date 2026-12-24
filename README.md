@@ -19,18 +19,21 @@ A port of [LivLiv Player](https://github.com/livliv-dev/player), a 2.5D characte
 
 ## Features
 
-- **Characters**: 21 bundled characters
+- **Characters**: 23 bundled characters (LivLiv Player 0.7.4)
 - **Import**: pick a folder or file you put in the app's Documents folder. The app first checks that it can open it, then loads it. If it can't, an alert shows the reason in a text view you can select and copy.
+- **Converting**: a layered `.psd`, a `.k2d`, or a folder or ZIP of part pictures is converted once to a `.livliv` in Documents, then opened.
 - Documents folder: on iPhone, iPad and Vision Pro, Files › On My iPhone › livlivIOSPlayer; on Mac, “Open the Documents Folder in Finder” in Import. “Choose from Another Location…” opens a folder or file somewhere else.
 - Expressions, actions and dozing. The character follows the pointer, swinging parts bounce when tapped, and you can pinch to zoom.
 - **Lip sync** from the microphone or an audio file, and **face tracking** on an iPhone or iPad with TrueDepth
-- **Settings**: motion, resolution, face tracking, and Open Source Licenses › “Licenses and Trademarks”
+- **Performance**: frame rate (Automatic, Battery saver, Standard, Smooth). Automatic lowers it in Low Power Mode or when the device gets warm, and turns off effects when it is hot.
+- **Settings**: motion, resolution, frame rate, effects, face tracking, and Open Source Licenses › “Licenses and Trademarks”
 
 ## Supported formats
 
 - LivLiv model folder (`model.json` + `textures/`), `.livliv` / `.zip`
 - `.vrm` / `.glb` (VRM 0.x / 1.0), including files exported by the VRM Add-on for Blender
 - PNGTuber folder: `closed.png`, `open.png` (optional: `blink.png`, `blink-open.png`, `name.txt`)
+- Converted on import: layered `.psd`, `.k2d`, `.mbtk`, part-list folders or ZIPs (`rig.json`, `rig_manifest.json`, `rig_config.json`, `project.json`, `model.js` and others), loose part PNGs
 
 A file that can't be played (a VRM with no mesh, Draco / Meshopt / KTX2 compression, images that are too large) is refused with the reason.
 
@@ -54,7 +57,8 @@ Config/                        Info.plist, macOS sandbox entitlements
 Packages/LivLivKit/            Swift package
   Sources/LivLivCore/          pure Swift: formats, rig, motion, lip sync, glTF/VRM
   Sources/LivLivKit/           Metal, RealityKit, audio, ARKit, SwiftUI views
-  Sources/LivLivSamples/       21 bundled characters (own license)
+  Sources/LivLivCore/Import/   importer: layered PSD, .k2d and part packages to LivLiv
+  Sources/LivLivSamples/       23 bundled characters (own license)
   Tests/LivLivCoreTests/       core tests (swift test)
 docs/readme/                   translations of this README
 ```
@@ -71,6 +75,7 @@ docs/readme/                   translations of this README
 | `png.ts` | `LivLivKit/CharacterStage.swift` |
 | `vrm.ts` (three.js, three-vrm) | `VRM/GLTF.swift`, `VRMModel.swift`, `VRMRig.swift`, `LivLivKit/VRMStageView.swift` |
 | `mark.ts`, `runtime/brand.ts` | `LivLivKit/Watermark.swift` |
+| `import.ts`, `import/*` | `LivLivCore/Import/*`, `LivLivKit/ImportCodec.swift`, `LivLivKit/CharacterImporter.swift` |
 
 ## Tests
 
@@ -79,7 +84,7 @@ cd Packages/LivLivKit
 swift test
 ```
 
-Checked on Linux: reading the 21 bundled characters, 240 frames of each (expressions, actions, mouth, iris stencil), keyforms, chain bounce, ZIP, lip-sync analysis, reading and refusing VRM 0.x / 1.0, skinning, morphs and spring bones, and what the VRM Add-on for Blender writes (compression named but not used, `KHR_texture_transform`, samplers).
+Checked on Linux: reading the 23 bundled characters, 240 frames of each (expressions, actions, mouth, iris stencil), keyforms, chain bounce, ZIP, lip-sync analysis, reading and refusing VRM 0.x / 1.0, skinning, morphs and spring bones, and what the VRM Add-on for Blender writes (compression named but not used, `KHR_texture_transform`, samplers). The importer was checked against the original's own importer test inputs: the converted `model.json` and pictures match.
 
 ## Known differences and limits
 
@@ -87,9 +92,10 @@ Checked on Linux: reading the 21 bundled characters, 240 frames of each (express
 - **VRM** skinning and morphs run on the CPU and are written to a LowLevelMesh each frame. Use a Release build for models with very many vertices.
 - **Face tracking** uses ARKit (TrueDepth), so it is not available on Mac or Vision Pro. With no lip landmarks, mouth opening comes from `jawOpen` alone.
 - **visionOS**: a VRM stands about 0.36 m tall in the window.
+- **Import** reads files and folders only, not URLs.
 
 ## License
 
 - Code: Apache License 2.0, the same as LivLiv Player (`livlivIOSPlayer/Resources/Legal/`).
-- Bundled characters: the Apache license does **not** apply. Non-commercial use only, with credit. Kujira and Kujira Q are CC BY-NC-SA 4.0, and Pen is given no rights at all. Read “Licenses and Trademarks” in the app before you distribute it.
+- Bundled characters: the Apache license does **not** apply. LivLiv Featured Characters License 1.1: free with credit, commercial use as an individual too, not as a company. Kujira and Kujira Q are CC BY-NC-SA 4.0, and Pen is given no rights at all. Read “Licenses and Trademarks” in the app before you distribute it.
 - The LivLiv name and logo are not covered by any license.

@@ -19,11 +19,13 @@
 
 ## Возможности
 
-- **Персонажи**: 21 встроенный персонаж
+- **Персонажи**: 23 встроенный персонаж (LivLiv Player 0.7.4)
 - **Импорт**: выберите папку или файл, которые вы положили в папку Documents приложения. Приложение сначала проверяет, может ли его открыть, а затем загружает. Если не может, предупреждение показывает причину в текстовом поле, которое можно выделить и скопировать.
+- **Преобразование**: многослойный `.psd`, `.k2d` или папка либо ZIP с изображениями частей один раз преобразуются в `.livliv` в «Документах», а затем открываются.
 - Папка Documents: на iPhone, iPad и Vision Pro — «Файлы» › «На iPhone» › livlivIOSPlayer; на Mac — «Открыть папку Documents в Finder» в разделе «Импорт». «Выбрать в другом месте…» открывает папку или файл из другого места.
 - Выражения, действия и дремота. Персонаж следит за указателем, качающиеся части пружинят при касании, а щипком можно увеличить изображение.
 - **Синхронизация губ** с микрофона или аудиофайла и **отслеживание лица** на iPhone или iPad с TrueDepth
+- **Производительность**: Частота кадров (Автоматически, Экономия заряда, Стандарт, Плавно). Автоматический режим снижает её в режиме энергосбережения или когда устройство нагревается, а при сильном нагреве отключает эффекты.
 - **Настройки**: движение, разрешение, отслеживание лица и Лицензии открытого ПО › «Лицензии и товарные знаки»
 
 ## Поддерживаемые форматы
@@ -31,6 +33,7 @@
 - Папка модели LivLiv (`model.json` + `textures/`), `.livliv` / `.zip`
 - `.vrm` / `.glb` (VRM 0.x / 1.0), включая файлы, экспортированные VRM Add-on для Blender
 - Папка PNGTuber: `closed.png`, `open.png` (необязательно: `blink.png`, `blink-open.png`, `name.txt`)
+- Преобразуются при импорте: `.psd`, `.k2d`, `.mbtk`, `rig.json`, `rig_manifest.json`, `rig_config.json`, `project.json`, `model.js`, PNG
 
 Файл, который нельзя воспроизвести (VRM без меша, сжатие Draco / Meshopt / KTX2, слишком большие изображения), отклоняется с указанием причины.
 
@@ -54,7 +57,8 @@ Config/                        Info.plist, macOS sandbox entitlements
 Packages/LivLivKit/            Swift package
   Sources/LivLivCore/          pure Swift: formats, rig, motion, lip sync, glTF/VRM
   Sources/LivLivKit/           Metal, RealityKit, audio, ARKit, SwiftUI views
-  Sources/LivLivSamples/       21 bundled characters (own license)
+  Sources/LivLivCore/Import/   importer: layered PSD, .k2d and part packages to LivLiv
+  Sources/LivLivSamples/       23 bundled characters (own license)
   Tests/LivLivCoreTests/       core tests (swift test)
 docs/readme/                   translations of this README
 ```
@@ -71,6 +75,7 @@ docs/readme/                   translations of this README
 | `png.ts` | `LivLivKit/CharacterStage.swift` |
 | `vrm.ts` (three.js, three-vrm) | `VRM/GLTF.swift`, `VRMModel.swift`, `VRMRig.swift`, `LivLivKit/VRMStageView.swift` |
 | `mark.ts`, `runtime/brand.ts` | `LivLivKit/Watermark.swift` |
+| `import.ts`, `import/*` | `LivLivCore/Import/*`, `LivLivKit/ImportCodec.swift`, `LivLivKit/CharacterImporter.swift` |
 
 ## Тесты
 
@@ -79,7 +84,7 @@ cd Packages/LivLivKit
 swift test
 ```
 
-Проверено на Linux: чтение 21 встроенного персонажа и по 240 кадров каждого (выражения, действия, рот, трафарет радужки), keyforms, пружинящие цепочки, ZIP, анализ для синхронизации губ, чтение и отклонение VRM 0.x / 1.0, скиннинг, морфы и spring bones, а также то, что записывает VRM Add-on для Blender (сжатие указано, но не используется, `KHR_texture_transform`, сэмплеры).
+Проверено на Linux: чтение 23 встроенного персонажа и по 240 кадров каждого (выражения, действия, рот, трафарет радужки), keyforms, пружинящие цепочки, ZIP, анализ для синхронизации губ, чтение и отклонение VRM 0.x / 1.0, скиннинг, морфы и spring bones, а также то, что записывает VRM Add-on для Blender (сжатие указано, но не используется, `KHR_texture_transform`, сэмплеры). Импорт проверен на тестовых входных данных оригинального импортёра: преобразованные `model.json` и изображения совпадают.
 
 ## Известные отличия и ограничения
 
@@ -87,9 +92,10 @@ swift test
 - Для **VRM** скиннинг и морфы считаются на CPU и в каждом кадре записываются в LowLevelMesh. Для моделей с очень большим числом вершин используйте сборку Release.
 - **Отслеживание лица** использует ARKit (TrueDepth), поэтому недоступно на Mac и Vision Pro. Без точек губ раскрытие рта определяется только по `jawOpen`.
 - **visionOS**: VRM в окне имеет высоту около 0,36 м.
+- **Импорт**: читает только файлы и папки, не URL.
 
 ## Лицензия
 
 - Код: Apache License 2.0, как у LivLiv Player (`livlivIOSPlayer/Resources/Legal/`).
-- Встроенные персонажи: лицензия Apache на них **не** распространяется. Только некоммерческое использование с указанием авторства. Kujira и Kujira Q — CC BY-NC-SA 4.0, а на Pen не предоставляется никаких прав. Перед распространением прочитайте «Лицензии и товарные знаки» в приложении.
+- Встроенные персонажи: лицензия Apache на них **не** распространяется. LivLiv Featured Characters License 1.1: бесплатно с указанием авторства, коммерчески — и частным лицам, но не компаниям. Kujira и Kujira Q — CC BY-NC-SA 4.0, а на Pen не предоставляется никаких прав. Перед распространением прочитайте «Лицензии и товарные знаки» в приложении.
 - Название и логотип LivLiv не охвачены ни одной лицензией.

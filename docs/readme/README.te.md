@@ -19,11 +19,13 @@
 
 ## ఫీచర్లు
 
-- **పాత్రలు**: చేర్చిన 21 పాత్రలు
+- **పాత్రలు**: చేర్చిన 23 పాత్రలు (LivLiv Player 0.7.4)
 - **దిగుమతి చేయి**: యాప్ Documents ఫోల్డర్‌లో మీరు ఉంచిన ఫోల్డర్ లేదా ఫైల్‌ను ఎంచుకోండి. యాప్ ముందు దాన్ని తెరవగలదో తనిఖీ చేసి, తర్వాత లోడ్ చేస్తుంది. తెరవలేకపోతే, ఎంచుకుని కాపీ చేయగల టెక్స్ట్ వ్యూలో ఒక హెచ్చరిక కారణాన్ని చూపుతుంది.
+- **మార్పిడి**: లేయర్‌లు ఉన్న `.psd`, `.k2d`, లేదా భాగ-చిత్రాల ఫోల్డర్ లేదా ZIP ఒకసారి Documents లో `.livliv` గా మార్చబడి తర్వాత తెరవబడుతుంది.
 - Documents ఫోల్డర్: iPhone, iPad, Vision Proలో ఫైల్స్ › నా iPhone లో › livlivIOSPlayer; Macలో దిగుమతి చేయిలోని “Finder లో Documents ఫోల్డర్ తెరువు”. “వేరే స్థానం నుండి ఎంచుకో…” వేరే చోట ఉన్న ఫోల్డర్ లేదా ఫైల్‌ను తెరుస్తుంది.
 - హావభావాలు, చర్యలు, కునుకు. పాత్ర పాయింటర్‌ను అనుసరిస్తుంది, ఊగే భాగాలు తాకితే ఎగిరిపడతాయి, పించ్ చేసి జూమ్ చేయవచ్చు.
 - మైక్రోఫోన్ లేదా ఆడియో ఫైల్ నుండి **లిప్ సింక్**, TrueDepth ఉన్న iPhone లేదా iPadలో **ముఖ ట్రాకింగ్**
+- **పనితీరు**: ఫ్రేమ్ రేట్ (ఆటోమేటిక్, బ్యాటరీ ఆదా, ప్రామాణికం, సున్నితం). స్వయంచాలకం దీన్ని లో పవర్ మోడ్‌లో లేదా పరికరం వేడెక్కినప్పుడు తగ్గిస్తుంది, బాగా వేడిగా ఉన్నప్పుడు ఎఫెక్ట్‌లను ఆపుతుంది.
 - **సెట్టింగ్‌లు**: కదలిక, రిజల్యూషన్, ముఖ ట్రాకింగ్, మరియు ఓపెన్ సోర్స్ లైసెన్స్‌లు › “లైసెన్స్‌లు మరియు ట్రేడ్‌మార్క్‌లు”
 
 ## మద్దతు ఉన్న ఫార్మాట్‌లు
@@ -31,6 +33,7 @@
 - LivLiv మోడల్ ఫోల్డర్ (`model.json` + `textures/`), `.livliv` / `.zip`
 - `.vrm` / `.glb` (VRM 0.x / 1.0), Blender కోసం VRM Add-onతో ఎగుమతి చేసిన ఫైల్‌లతో సహా
 - PNGTuber ఫోల్డర్: `closed.png`, `open.png` (ఐచ్ఛికం: `blink.png`, `blink-open.png`, `name.txt`)
+- దిగుమతిలో మార్చబడేవి: `.psd`, `.k2d`, `.mbtk`, `rig.json`, `rig_manifest.json`, `rig_config.json`, `project.json`, `model.js`, PNG
 
 ప్లే చేయలేని ఫైల్ (మెష్ లేని VRM, Draco / Meshopt / KTX2 కంప్రెషన్, చాలా పెద్ద చిత్రాలు) కారణంతో తిరస్కరించబడుతుంది.
 
@@ -54,7 +57,8 @@ Config/                        Info.plist, macOS sandbox entitlements
 Packages/LivLivKit/            Swift package
   Sources/LivLivCore/          pure Swift: formats, rig, motion, lip sync, glTF/VRM
   Sources/LivLivKit/           Metal, RealityKit, audio, ARKit, SwiftUI views
-  Sources/LivLivSamples/       21 bundled characters (own license)
+  Sources/LivLivCore/Import/   importer: layered PSD, .k2d and part packages to LivLiv
+  Sources/LivLivSamples/       23 bundled characters (own license)
   Tests/LivLivCoreTests/       core tests (swift test)
 docs/readme/                   translations of this README
 ```
@@ -71,6 +75,7 @@ docs/readme/                   translations of this README
 | `png.ts` | `LivLivKit/CharacterStage.swift` |
 | `vrm.ts` (three.js, three-vrm) | `VRM/GLTF.swift`, `VRMModel.swift`, `VRMRig.swift`, `LivLivKit/VRMStageView.swift` |
 | `mark.ts`, `runtime/brand.ts` | `LivLivKit/Watermark.swift` |
+| `import.ts`, `import/*` | `LivLivCore/Import/*`, `LivLivKit/ImportCodec.swift`, `LivLivKit/CharacterImporter.swift` |
 
 ## పరీక్షలు
 
@@ -79,7 +84,7 @@ cd Packages/LivLivKit
 swift test
 ```
 
-Linuxలో తనిఖీ చేసినవి: చేర్చిన 21 పాత్రలను చదవడం, ప్రతి దాని 240 ఫ్రేమ్‌లను ప్లే చేయడం (హావభావాలు, చర్యలు, నోరు, ఐరిస్ స్టెన్సిల్), keyforms, గొలుసుల ఎగిరిపాటు, ZIP, లిప్ సింక్ విశ్లేషణ, VRM 0.x / 1.0 చదవడం, తిరస్కరించడం, skinning, morphs, spring bones, మరియు Blender కోసం VRM Add-on రాసేవి (పేరు ఉన్నా వాడని కంప్రెషన్, `KHR_texture_transform`, samplers).
+Linuxలో తనిఖీ చేసినవి: చేర్చిన 23 పాత్రలను చదవడం, ప్రతి దాని 240 ఫ్రేమ్‌లను ప్లే చేయడం (హావభావాలు, చర్యలు, నోరు, ఐరిస్ స్టెన్సిల్), keyforms, గొలుసుల ఎగిరిపాటు, ZIP, లిప్ సింక్ విశ్లేషణ, VRM 0.x / 1.0 చదవడం, తిరస్కరించడం, skinning, morphs, spring bones, మరియు Blender కోసం VRM Add-on రాసేవి (పేరు ఉన్నా వాడని కంప్రెషన్, `KHR_texture_transform`, samplers). దిగుమతిదారును అసలు దిగుమతిదారు స్వంత పరీక్ష ఇన్‌పుట్‌లతో తనిఖీ చేశాం: మార్చిన `model.json`, చిత్రాలు సరిపోలుతాయి.
 
 ## తెలిసిన తేడాలు మరియు పరిమితులు
 
@@ -87,9 +92,10 @@ Linuxలో తనిఖీ చేసినవి: చేర్చిన 21 ప�
 - **VRM**లో skinning, morphs CPUలో లెక్కించి ప్రతి ఫ్రేమ్ LowLevelMeshలో రాయబడతాయి. చాలా ఎక్కువ వెర్టెక్స్‌లు ఉన్న మోడల్‌లకు Release బిల్డ్ వాడండి.
 - **ముఖ ట్రాకింగ్** ARKit (TrueDepth) వాడుతుంది, కాబట్టి Mac, Vision Proలో అందుబాటులో లేదు. పెదవుల ల్యాండ్‌మార్క్‌లు లేనందున నోరు తెరవడం `jawOpen` ఒక్కటే నిర్ణయిస్తుంది.
 - **visionOS**: VRM విండోలో సుమారు 0.36 m ఎత్తులో ఉంటుంది.
+- **దిగుమతి చేయి**: ఫైల్‌లు, ఫోల్డర్‌లను మాత్రమే చదువుతుంది, URL లను కాదు.
 
 ## లైసెన్స్
 
 - కోడ్: LivLiv Player లాగానే Apache License 2.0 (`livlivIOSPlayer/Resources/Legal/`).
-- చేర్చిన పాత్రలు: వీటికి Apache లైసెన్స్ **వర్తించదు**. వాణిజ్యేతర వినియోగానికి మాత్రమే, క్రెడిట్‌తో. Kujira, Kujira Q CC BY-NC-SA 4.0 కింద ఉన్నాయి, Penకు ఎలాంటి హక్కులూ ఇవ్వలేదు. పంపిణీ చేసే ముందు యాప్‌లోని “లైసెన్స్‌లు మరియు ట్రేడ్‌మార్క్‌లు” చదవండి.
+- చేర్చిన పాత్రలు: వీటికి Apache లైసెన్స్ **వర్తించదు**. LivLiv Featured Characters License 1.1: క్రెడిట్ ఇస్తే ఉచితం, వ్యక్తిగా వాణిజ్య వినియోగం కూడా, కంపెనీగా కాదు. Kujira, Kujira Q CC BY-NC-SA 4.0 కింద ఉన్నాయి, Penకు ఎలాంటి హక్కులూ ఇవ్వలేదు. పంపిణీ చేసే ముందు యాప్‌లోని “లైసెన్స్‌లు మరియు ట్రేడ్‌మార్క్‌లు” చదవండి.
 - LivLiv పేరు మరియు లోగో ఏ లైసెన్స్‌లోనూ చేరవు.

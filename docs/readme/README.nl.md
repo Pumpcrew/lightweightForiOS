@@ -19,11 +19,13 @@ Dit project zet [LivLiv Player](https://github.com/livliv-dev/player), een 2.5D-
 
 ## Functies
 
-- **Personages**: 21 meegeleverde personages
+- **Personages**: 23 meegeleverde personages (LivLiv Player 0.7.4)
 - **Importeer**: kies een map of bestand dat je in de map Documents van de app hebt gezet. De app controleert eerst of hij het kan openen en laadt het daarna. Lukt dat niet, dan toont een melding de reden in een tekstweergave die je kunt selecteren en kopiëren.
+- **Omzetten**: een `.psd` met lagen, een `.k2d` of een map of ZIP met onderdeelafbeeldingen wordt eenmaal omgezet naar een `.livliv` in Documenten en daarna geopend.
 - Map Documents: op iPhone, iPad en Vision Pro via Bestanden › Op mijn iPhone › livlivIOSPlayer; op de Mac via 'Open de map Documents in de Finder' in Importeer. 'Kies van een andere locatie…' opent een map of bestand op een andere plek.
 - Uitdrukkingen, acties en dutten. Het personage volgt de aanwijzer, bewegende delen veren mee als je erop tikt en je kunt knijpen om te zoomen.
 - **Lipsynchronisatie** via de microfoon of een audiobestand, en **gezichtsherkenning** op een iPhone of iPad met TrueDepth
+- **Prestaties**: Framerate (Automatisch, Batterijbesparing, Standaard, Vloeiend). Automatisch verlaagt die in de energiebesparingsmodus of als het apparaat warm wordt, en zet effecten uit als het heet is.
 - **Instellingen**: beweging, resolutie, gezichtsherkenning en Opensourcelicenties › 'Licenties en handelsmerken'
 
 ## Ondersteunde formaten
@@ -31,6 +33,7 @@ Dit project zet [LivLiv Player](https://github.com/livliv-dev/player), een 2.5D-
 - LivLiv-modelmap (`model.json` + `textures/`), `.livliv` / `.zip`
 - `.vrm` / `.glb` (VRM 0.x / 1.0), ook bestanden die zijn geëxporteerd met de VRM Add-on voor Blender
 - PNGTuber-map: `closed.png`, `open.png` (optioneel: `blink.png`, `blink-open.png`, `name.txt`)
+- Omgezet bij importeren: `.psd`, `.k2d`, `.mbtk`, `rig.json`, `rig_manifest.json`, `rig_config.json`, `project.json`, `model.js`, PNG
 
 Een bestand dat niet kan worden afgespeeld (een VRM zonder mesh, Draco-/Meshopt-/KTX2-compressie, te grote afbeeldingen) wordt met de reden geweigerd.
 
@@ -54,7 +57,8 @@ Config/                        Info.plist, macOS sandbox entitlements
 Packages/LivLivKit/            Swift package
   Sources/LivLivCore/          pure Swift: formats, rig, motion, lip sync, glTF/VRM
   Sources/LivLivKit/           Metal, RealityKit, audio, ARKit, SwiftUI views
-  Sources/LivLivSamples/       21 bundled characters (own license)
+  Sources/LivLivCore/Import/   importer: layered PSD, .k2d and part packages to LivLiv
+  Sources/LivLivSamples/       23 bundled characters (own license)
   Tests/LivLivCoreTests/       core tests (swift test)
 docs/readme/                   translations of this README
 ```
@@ -71,6 +75,7 @@ docs/readme/                   translations of this README
 | `png.ts` | `LivLivKit/CharacterStage.swift` |
 | `vrm.ts` (three.js, three-vrm) | `VRM/GLTF.swift`, `VRMModel.swift`, `VRMRig.swift`, `LivLivKit/VRMStageView.swift` |
 | `mark.ts`, `runtime/brand.ts` | `LivLivKit/Watermark.swift` |
+| `import.ts`, `import/*` | `LivLivCore/Import/*`, `LivLivKit/ImportCodec.swift`, `LivLivKit/CharacterImporter.swift` |
 
 ## Tests
 
@@ -79,7 +84,7 @@ cd Packages/LivLivKit
 swift test
 ```
 
-Gecontroleerd op Linux: inlezen van de 21 meegeleverde personages en van elk 240 frames (uitdrukkingen, acties, mond, irisstencil), keyforms, verende ketens, ZIP, analyse voor lipsynchronisatie, inlezen en weigeren van VRM 0.x / 1.0, skinning, morphs en spring bones, en wat de VRM Add-on voor Blender schrijft (compressie die genoemd maar niet gebruikt wordt, `KHR_texture_transform`, samplers).
+Gecontroleerd op Linux: inlezen van de 23 meegeleverde personages en van elk 240 frames (uitdrukkingen, acties, mond, irisstencil), keyforms, verende ketens, ZIP, analyse voor lipsynchronisatie, inlezen en weigeren van VRM 0.x / 1.0, skinning, morphs en spring bones, en wat de VRM Add-on voor Blender schrijft (compressie die genoemd maar niet gebruikt wordt, `KHR_texture_transform`, samplers). De importer is gecontroleerd met de testinvoer van de oorspronkelijke importer: het omgezette `model.json` en de afbeeldingen komen overeen.
 
 ## Bekende verschillen en beperkingen
 
@@ -87,9 +92,10 @@ Gecontroleerd op Linux: inlezen van de 21 meegeleverde personages en van elk 240
 - Bij **VRM** worden skinning en morphs op de CPU berekend en elk frame naar een LowLevelMesh geschreven. Gebruik een Release-build voor modellen met heel veel hoekpunten.
 - **Gezichtsherkenning** gebruikt ARKit (TrueDepth) en is dus niet beschikbaar op Mac of Vision Pro. Zonder lipmarkeringen komt het openen van de mond alleen uit `jawOpen`.
 - **visionOS**: een VRM is in het venster ongeveer 0,36 m hoog.
+- **Importeer**: leest alleen bestanden en mappen, geen URL’s.
 
 ## Licentie
 
 - Code: Apache License 2.0, net als LivLiv Player (`livlivIOSPlayer/Resources/Legal/`).
-- Meegeleverde personages: de Apache-licentie geldt **niet**. Alleen niet-commercieel gebruik, met naamsvermelding. Kujira en Kujira Q vallen onder CC BY-NC-SA 4.0, en voor Pen worden geen rechten verleend. Lees 'Licenties en handelsmerken' in de app voordat je hem verspreidt.
+- Meegeleverde personages: de Apache-licentie geldt **niet**. LivLiv Featured Characters License 1.1: gratis met naamsvermelding, ook commercieel als individu, niet als bedrijf. Kujira en Kujira Q vallen onder CC BY-NC-SA 4.0, en voor Pen worden geen rechten verleend. Lees 'Licenties en handelsmerken' in de app voordat je hem verspreidt.
 - De naam en het logo LivLiv vallen onder geen enkele licentie.

@@ -19,11 +19,13 @@ Acest proiect portează [LivLiv Player](https://github.com/livliv-dev/player), u
 
 ## Funcții
 
-- **Personaje**: 21 de personaje incluse
+- **Personaje**: 23 de personaje incluse (LivLiv Player 0.7.4)
 - **Importă**: alegeți un dosar sau un fișier pus în dosarul Documents al aplicației. Aplicația verifică întâi că îl poate deschide, apoi îl încarcă. Dacă nu poate, o alertă arată motivul într-o vizualizare de text pe care o puteți selecta și copia.
+- **Conversie**: un `.psd` cu straturi, un `.k2d` sau un dosar ori ZIP cu imagini ale părților este convertit o dată într-un `.livliv` în Documente, apoi deschis.
 - Dosarul Documents: pe iPhone, iPad și Vision Pro, în Fișiere › Pe iPhone-ul meu › livlivIOSPlayer; pe Mac, cu „Deschide dosarul Documents în Finder” din Importă. „Alege din altă locație…” deschide un dosar sau un fișier din altă parte.
 - Expresii, acțiuni și ațipire. Personajul urmărește cursorul, părțile care se leagănă sar când le atingeți și puteți ciupi pentru a mări.
 - **Sincronizarea buzelor** de la microfon sau dintr-un fișier audio și **urmărirea feței** pe un iPhone sau iPad cu TrueDepth
+- **Performanță**: Rată de cadre (Automat, Economisire baterie, Standard, Fluid). Automat o reduce în modul consum redus sau când dispozitivul se încălzește și dezactivează efectele când este fierbinte.
 - **Configurări**: mișcare, rezoluție, urmărirea feței și Licențe open source › „Licențe și mărci comerciale”
 
 ## Formate acceptate
@@ -31,6 +33,7 @@ Acest proiect portează [LivLiv Player](https://github.com/livliv-dev/player), u
 - Dosar de model LivLiv (`model.json` + `textures/`), `.livliv` / `.zip`
 - `.vrm` / `.glb` (VRM 0.x / 1.0), inclusiv fișiere exportate cu VRM Add-on pentru Blender
 - Dosar PNGTuber: `closed.png`, `open.png` (opțional: `blink.png`, `blink-open.png`, `name.txt`)
+- Convertite la import: `.psd`, `.k2d`, `.mbtk`, `rig.json`, `rig_manifest.json`, `rig_config.json`, `project.json`, `model.js`, PNG
 
 Un fișier care nu poate fi redat (un VRM fără plasă, compresie Draco / Meshopt / KTX2, imagini prea mari) este refuzat cu motivul.
 
@@ -54,7 +57,8 @@ Config/                        Info.plist, macOS sandbox entitlements
 Packages/LivLivKit/            Swift package
   Sources/LivLivCore/          pure Swift: formats, rig, motion, lip sync, glTF/VRM
   Sources/LivLivKit/           Metal, RealityKit, audio, ARKit, SwiftUI views
-  Sources/LivLivSamples/       21 bundled characters (own license)
+  Sources/LivLivCore/Import/   importer: layered PSD, .k2d and part packages to LivLiv
+  Sources/LivLivSamples/       23 bundled characters (own license)
   Tests/LivLivCoreTests/       core tests (swift test)
 docs/readme/                   translations of this README
 ```
@@ -71,6 +75,7 @@ docs/readme/                   translations of this README
 | `png.ts` | `LivLivKit/CharacterStage.swift` |
 | `vrm.ts` (three.js, three-vrm) | `VRM/GLTF.swift`, `VRMModel.swift`, `VRMRig.swift`, `LivLivKit/VRMStageView.swift` |
 | `mark.ts`, `runtime/brand.ts` | `LivLivKit/Watermark.swift` |
+| `import.ts`, `import/*` | `LivLivCore/Import/*`, `LivLivKit/ImportCodec.swift`, `LivLivKit/CharacterImporter.swift` |
 
 ## Teste
 
@@ -79,7 +84,7 @@ cd Packages/LivLivKit
 swift test
 ```
 
-Verificat pe Linux: citirea celor 21 de personaje incluse și câte 240 de cadre din fiecare (expresii, acțiuni, gură, stencil pentru iris), keyforms, săltarea lanțurilor, ZIP, analiza pentru sincronizarea buzelor, citirea și refuzarea VRM 0.x / 1.0, skinning, morphs și spring bones, plus ce scrie VRM Add-on pentru Blender (compresie menționată, dar nefolosită, `KHR_texture_transform`, samplere).
+Verificat pe Linux: citirea celor 23 de personaje incluse și câte 240 de cadre din fiecare (expresii, acțiuni, gură, stencil pentru iris), keyforms, săltarea lanțurilor, ZIP, analiza pentru sincronizarea buzelor, citirea și refuzarea VRM 0.x / 1.0, skinning, morphs și spring bones, plus ce scrie VRM Add-on pentru Blender (compresie menționată, dar nefolosită, `KHR_texture_transform`, samplere). Importatorul a fost verificat cu intrările de test ale importatorului original: `model.json` și imaginile convertite coincid.
 
 ## Diferențe și limite cunoscute
 
@@ -87,9 +92,10 @@ Verificat pe Linux: citirea celor 21 de personaje incluse și câte 240 de cadre
 - La **VRM**, skinning-ul și morph-urile se calculează pe CPU și se scriu într-un LowLevelMesh la fiecare cadru. Pentru modele cu foarte multe vârfuri folosiți o compilare Release.
 - **Urmărirea feței** folosește ARKit (TrueDepth), deci nu este disponibilă pe Mac sau Vision Pro. Fără repere pentru buze, deschiderea gurii vine doar din `jawOpen`.
 - **visionOS**: un VRM are aproximativ 0,36 m înălțime în fereastră.
+- **Importă**: citește doar fișiere și dosare, nu URL-uri.
 
 ## Licență
 
 - Cod: Apache License 2.0, la fel ca LivLiv Player (`livlivIOSPlayer/Resources/Legal/`).
-- Personaje incluse: licența Apache **nu** se aplică. Doar utilizare necomercială, cu atribuire. Kujira și Kujira Q sunt CC BY-NC-SA 4.0, iar pentru Pen nu se acordă niciun drept. Citiți „Licențe și mărci comerciale” în aplicație înainte de a o distribui.
+- Personaje incluse: licența Apache **nu** se aplică. LivLiv Featured Characters License 1.1: gratuite cu menționarea sursei, utilizare comercială și ca persoană fizică, nu ca firmă. Kujira și Kujira Q sunt CC BY-NC-SA 4.0, iar pentru Pen nu se acordă niciun drept. Citiți „Licențe și mărci comerciale” în aplicație înainte de a o distribui.
 - Numele și logoul LivLiv nu sunt acoperite de nicio licență.

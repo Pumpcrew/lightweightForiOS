@@ -24,6 +24,22 @@
   "name": "Nana"
  },
  {
+  "id": "f05",
+  "name": "Tsubaki"
+ },
+ {
+  "id": "f06",
+  "name": "Neve"
+ },
+ {
+  "id": "f07",
+  "name": "Juno"
+ },
+ {
+  "id": "f08",
+  "name": "Viola"
+ },
+ {
   "id": "k01",
   "name": "Sena"
  },
@@ -45,14 +61,6 @@
   "id": "p03",
   "name": "Pen",
   "credit": "Pen: based on 咕咕嘎嘎 by 贱兔死顺盖; LivLiv holds no rights in this character"
- },
- {
-  "id": "q02",
-  "name": "Mochi"
- },
- {
-  "id": "q03",
-  "name": "Kotaro"
  },
  {
   "id": "s01",

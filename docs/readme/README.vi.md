@@ -19,11 +19,13 @@ Dự án này chuyển [LivLiv Player](https://github.com/livliv-dev/player), tr
 
 ## Tính năng
 
-- **Nhân vật**: 21 nhân vật đi kèm
+- **Nhân vật**: 23 nhân vật đi kèm (LivLiv Player 0.7.4)
 - **Nhập**: chọn thư mục hoặc tệp bạn đã đặt vào thư mục Documents của ứng dụng. Ứng dụng kiểm tra trước xem có mở được không rồi mới tải. Nếu không, một cảnh báo hiển thị lý do trong ô văn bản có thể chọn và sao chép.
+- **Chuyển đổi**: tệp `.psd` nhiều lớp, tệp `.k2d`, hoặc thư mục hay ZIP chứa ảnh các bộ phận được chuyển một lần thành `.livliv` trong Tài liệu rồi mở.
 - Thư mục Documents: trên iPhone, iPad và Vision Pro là Tệp › Trên iPhone › livlivIOSPlayer; trên Mac là “Mở thư mục Documents trong Finder” trong Nhập. “Chọn từ vị trí khác…” mở thư mục hoặc tệp ở nơi khác.
 - Biểu cảm, hành động và ngủ gật. Nhân vật nhìn theo con trỏ, các phần đung đưa nảy lên khi chạm và bạn có thể chụm để phóng to.
 - **Đồng bộ môi** từ micrô hoặc tệp âm thanh, và **theo dõi khuôn mặt** trên iPhone hoặc iPad có TrueDepth
+- **Hiệu năng**: Tốc độ khung hình (Tự động, Tiết kiệm pin, Tiêu chuẩn, Mượt). Tự động sẽ giảm tốc độ ở Chế độ nguồn điện thấp hoặc khi thiết bị ấm lên, và tắt hiệu ứng khi thiết bị nóng.
 - **Cài đặt**: chuyển động, độ phân giải, theo dõi khuôn mặt và Giấy phép nguồn mở › “Giấy phép và nhãn hiệu”
 
 ## Định dạng được hỗ trợ
@@ -31,6 +33,7 @@ Dự án này chuyển [LivLiv Player](https://github.com/livliv-dev/player), tr
 - Thư mục mô hình LivLiv (`model.json` + `textures/`), `.livliv` / `.zip`
 - `.vrm` / `.glb` (VRM 0.x / 1.0), kể cả tệp xuất bằng VRM Add-on cho Blender
 - Thư mục PNGTuber: `closed.png`, `open.png` (tùy chọn: `blink.png`, `blink-open.png`, `name.txt`)
+- Chuyển đổi khi nhập: `.psd`, `.k2d`, `.mbtk`, `rig.json`, `rig_manifest.json`, `rig_config.json`, `project.json`, `model.js`, PNG
 
 Tệp không phát được (VRM không có lưới, nén Draco / Meshopt / KTX2, ảnh quá lớn) sẽ bị từ chối kèm lý do.
 
@@ -54,7 +57,8 @@ Config/                        Info.plist, macOS sandbox entitlements
 Packages/LivLivKit/            Swift package
   Sources/LivLivCore/          pure Swift: formats, rig, motion, lip sync, glTF/VRM
   Sources/LivLivKit/           Metal, RealityKit, audio, ARKit, SwiftUI views
-  Sources/LivLivSamples/       21 bundled characters (own license)
+  Sources/LivLivCore/Import/   importer: layered PSD, .k2d and part packages to LivLiv
+  Sources/LivLivSamples/       23 bundled characters (own license)
   Tests/LivLivCoreTests/       core tests (swift test)
 docs/readme/                   translations of this README
 ```
@@ -71,6 +75,7 @@ docs/readme/                   translations of this README
 | `png.ts` | `LivLivKit/CharacterStage.swift` |
 | `vrm.ts` (three.js, three-vrm) | `VRM/GLTF.swift`, `VRMModel.swift`, `VRMRig.swift`, `LivLivKit/VRMStageView.swift` |
 | `mark.ts`, `runtime/brand.ts` | `LivLivKit/Watermark.swift` |
+| `import.ts`, `import/*` | `LivLivCore/Import/*`, `LivLivKit/ImportCodec.swift`, `LivLivKit/CharacterImporter.swift` |
 
 ## Kiểm thử
 
@@ -79,7 +84,7 @@ cd Packages/LivLivKit
 swift test
 ```
 
-Đã kiểm tra trên Linux: đọc 21 nhân vật đi kèm và chạy 240 khung hình mỗi nhân vật (biểu cảm, hành động, miệng, stencil mống mắt), keyforms, độ nảy của chuỗi, ZIP, phân tích đồng bộ môi, đọc và từ chối VRM 0.x / 1.0, skinning, morph và spring bone, cùng những gì VRM Add-on cho Blender ghi ra (nén có tên nhưng không dùng, `KHR_texture_transform`, sampler).
+Đã kiểm tra trên Linux: đọc 23 nhân vật đi kèm và chạy 240 khung hình mỗi nhân vật (biểu cảm, hành động, miệng, stencil mống mắt), keyforms, độ nảy của chuỗi, ZIP, phân tích đồng bộ môi, đọc và từ chối VRM 0.x / 1.0, skinning, morph và spring bone, cùng những gì VRM Add-on cho Blender ghi ra (nén có tên nhưng không dùng, `KHR_texture_transform`, sampler). Trình nhập đã được kiểm tra với dữ liệu thử của chính trình nhập gốc: `model.json` và hình ảnh sau chuyển đổi trùng khớp.
 
 ## Khác biệt và giới hạn đã biết
 
@@ -87,9 +92,10 @@ swift test
 - Với **VRM**, skinning và morph được tính trên CPU và ghi vào LowLevelMesh mỗi khung hình. Hãy dùng bản Release cho mô hình có rất nhiều đỉnh.
 - **Theo dõi khuôn mặt** dùng ARKit (TrueDepth) nên không có trên Mac và Vision Pro. Do không có điểm mốc môi, độ mở miệng chỉ lấy từ `jawOpen`.
 - **visionOS**: VRM cao khoảng 0,36 m trong cửa sổ.
+- **Nhập**: chỉ đọc tệp và thư mục, không đọc URL.
 
 ## Giấy phép
 
 - Mã nguồn: Apache License 2.0, giống LivLiv Player (`livlivIOSPlayer/Resources/Legal/`).
-- Nhân vật đi kèm: giấy phép Apache **không** áp dụng. Chỉ dùng phi thương mại, có ghi công. Kujira và Kujira Q theo CC BY-NC-SA 4.0, còn Pen không được trao bất kỳ quyền nào. Hãy đọc “Giấy phép và nhãn hiệu” trong ứng dụng trước khi phân phối.
+- Nhân vật đi kèm: giấy phép Apache **không** áp dụng. LivLiv Featured Characters License 1.1: miễn phí khi ghi nguồn, cá nhân được dùng cả cho mục đích thương mại, công ty thì không. Kujira và Kujira Q theo CC BY-NC-SA 4.0, còn Pen không được trao bất kỳ quyền nào. Hãy đọc “Giấy phép và nhãn hiệu” trong ứng dụng trước khi phân phối.
 - Tên và logo LivLiv không thuộc phạm vi của bất kỳ giấy phép nào.

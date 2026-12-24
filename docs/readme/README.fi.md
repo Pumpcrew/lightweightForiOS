@@ -19,11 +19,13 @@ Tämä projekti siirtää [LivLiv Playerin](https://github.com/livliv-dev/player
 
 ## Ominaisuudet
 
-- **Hahmot**: 21 mukana tulevaa hahmoa
+- **Hahmot**: 23 mukana tulevaa hahmoa (LivLiv Player 0.7.4)
 - **Tuo**: valitse kansio tai tiedosto, jonka olet laittanut apin Documents-kansioon. Appi tarkistaa ensin, että se voi avata sen, ja lataa sen sitten. Jos ei voi, ilmoitus näyttää syyn tekstinäkymässä, jonka voi valita ja kopioida.
+- **Muuntaminen**: tasoja sisältävä `.psd`, `.k2d` tai osakuvien kansio tai ZIP muunnetaan kerran `.livliv`-tiedostoksi Dokumentteihin ja avataan sitten.
 - Documents-kansio: iPhonessa, iPadissa ja Vision Prossa Tiedostot › Omassa iPhonessa › livlivIOSPlayer; Macissa Tuo-kohdan ”Avaa Documents-kansio Finderissa”. ”Valitse toisesta sijainnista…” avaa kansion tai tiedoston muualta.
 - Ilmeet, toiminnot ja torkkuminen. Hahmo seuraa osoitinta, heiluvat osat joustavat napautettaessa, ja voit zoomata nipistämällä.
 - **Huulisynkronointi** mikrofonista tai äänitiedostosta ja **kasvojen seuranta** iPhonessa tai iPadissa, jossa on TrueDepth
+- **Suorituskyky**: Kuvataajuus (Automaattinen, Virransäästö, Normaali, Sujuva). Automaattinen laskee sitä virransäästötilassa tai laitteen lämmetessä ja poistaa tehosteet käytöstä, kun laite on kuuma.
 - **Asetukset**: liike, tarkkuus, kasvojen seuranta sekä Avoimen lähdekoodin lisenssit › ”Lisenssit ja tavaramerkit”
 
 ## Tuetut muodot
@@ -31,6 +33,7 @@ Tämä projekti siirtää [LivLiv Playerin](https://github.com/livliv-dev/player
 - LivLiv-mallikansio (`model.json` + `textures/`), `.livliv` / `.zip`
 - `.vrm` / `.glb` (VRM 0.x / 1.0), myös Blenderin VRM Add-onilla viedyt tiedostot
 - PNGTuber-kansio: `closed.png`, `open.png` (valinnaiset: `blink.png`, `blink-open.png`, `name.txt`)
+- Muunnetaan tuotaessa: `.psd`, `.k2d`, `.mbtk`, `rig.json`, `rig_manifest.json`, `rig_config.json`, `project.json`, `model.js`, PNG
 
 Tiedosto, jota ei voi toistaa (VRM ilman meshiä, Draco-/Meshopt-/KTX2-pakkaus, liian suuret kuvat), hylätään syyn kera.
 
@@ -54,7 +57,8 @@ Config/                        Info.plist, macOS sandbox entitlements
 Packages/LivLivKit/            Swift package
   Sources/LivLivCore/          pure Swift: formats, rig, motion, lip sync, glTF/VRM
   Sources/LivLivKit/           Metal, RealityKit, audio, ARKit, SwiftUI views
-  Sources/LivLivSamples/       21 bundled characters (own license)
+  Sources/LivLivCore/Import/   importer: layered PSD, .k2d and part packages to LivLiv
+  Sources/LivLivSamples/       23 bundled characters (own license)
   Tests/LivLivCoreTests/       core tests (swift test)
 docs/readme/                   translations of this README
 ```
@@ -71,6 +75,7 @@ docs/readme/                   translations of this README
 | `png.ts` | `LivLivKit/CharacterStage.swift` |
 | `vrm.ts` (three.js, three-vrm) | `VRM/GLTF.swift`, `VRMModel.swift`, `VRMRig.swift`, `LivLivKit/VRMStageView.swift` |
 | `mark.ts`, `runtime/brand.ts` | `LivLivKit/Watermark.swift` |
+| `import.ts`, `import/*` | `LivLivCore/Import/*`, `LivLivKit/ImportCodec.swift`, `LivLivKit/CharacterImporter.swift` |
 
 ## Testit
 
@@ -79,7 +84,7 @@ cd Packages/LivLivKit
 swift test
 ```
 
-Tarkistettu Linuxissa: 21 mukana tulevan hahmon lukeminen ja jokaisesta 240 kuvaa (ilmeet, toiminnot, suu, iiriksen stencil), keyformit, ketjujen jousto, ZIP, huulisynkronoinnin analyysi, VRM 0.x / 1.0 -tiedostojen lukeminen ja hylkääminen, skinning, morphit ja spring bonet sekä se, mitä Blenderin VRM Add-on kirjoittaa (mainittu mutta käyttämätön pakkaus, `KHR_texture_transform`, samplerit).
+Tarkistettu Linuxissa: 23 mukana tulevan hahmon lukeminen ja jokaisesta 240 kuvaa (ilmeet, toiminnot, suu, iiriksen stencil), keyformit, ketjujen jousto, ZIP, huulisynkronoinnin analyysi, VRM 0.x / 1.0 -tiedostojen lukeminen ja hylkääminen, skinning, morphit ja spring bonet sekä se, mitä Blenderin VRM Add-on kirjoittaa (mainittu mutta käyttämätön pakkaus, `KHR_texture_transform`, samplerit). Tuoja on tarkistettu alkuperäisen tuojan omilla testisyötteillä: muunnettu `model.json` ja kuvat vastaavat alkuperäistä.
 
 ## Tunnetut erot ja rajoitukset
 
@@ -87,9 +92,10 @@ Tarkistettu Linuxissa: 21 mukana tulevan hahmon lukeminen ja jokaisesta 240 kuva
 - **VRM**:n skinning ja morphit lasketaan suorittimella ja kirjoitetaan LowLevelMeshiin joka kuvassa. Käytä Release-käännöstä malleille, joissa on hyvin paljon verteksejä.
 - **Kasvojen seuranta** käyttää ARKitia (TrueDepth), joten se ei ole käytettävissä Macissa eikä Vision Prossa. Koska huulten maamerkkejä ei ole, suun avautuminen tulee vain `jawOpen`-arvosta.
 - **visionOS**: VRM on ikkunassa noin 0,36 m korkea.
+- **Tuo**: lukee vain tiedostoja ja kansioita, ei URL-osoitteita.
 
 ## Lisenssi
 
 - Koodi: Apache License 2.0, sama kuin LivLiv Playerissa (`livlivIOSPlayer/Resources/Legal/`).
-- Mukana tulevat hahmot: Apache-lisenssi **ei** koske niitä. Vain ei-kaupalliseen käyttöön, tekijä mainiten. Kujira ja Kujira Q ovat CC BY-NC-SA 4.0 -lisenssillä, eikä Penille anneta mitään oikeuksia. Lue apin ”Lisenssit ja tavaramerkit” ennen jakelua.
+- Mukana tulevat hahmot: Apache-lisenssi **ei** koske niitä. LivLiv Featured Characters License 1.1: ilmaisia lähde mainiten, kaupallisesti myös yksityishenkilönä, ei yrityksenä. Kujira ja Kujira Q ovat CC BY-NC-SA 4.0 -lisenssillä, eikä Penille anneta mitään oikeuksia. Lue apin ”Lisenssit ja tavaramerkit” ennen jakelua.
 - Nimi ja logo LivLiv eivät kuulu minkään lisenssin piiriin.

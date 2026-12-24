@@ -19,11 +19,13 @@
 
 ## Funkcijos
 
-- **Personažai**: 21 pridėtas personažas
+- **Personažai**: 23 pridėtas personažas (LivLiv Player 0.7.4)
 - **Importuoti**: pasirinkite aplanką ar failą, kurį įdėjote į programos aplanką Documents. Programa pirmiausia patikrina, ar gali jį atidaryti, tada įkelia. Jei negali, įspėjimas parodo priežastį teksto rodinyje, kurį galima pažymėti ir nukopijuoti.
+- **Konvertavimas**: sluoksniuotas `.psd`, `.k2d` arba dalių paveikslėlių aplankas ar ZIP vieną kartą konvertuojamas į `.livliv` Dokumentuose ir tada atveriamas.
 - Aplankas Documents: iPhone, iPad ir Vision Pro – „Failai“ › „Mano iPhone“ › livlivIOSPlayer; Mac – „Atidaryti aplanką Documents „Finder““ skiltyje „Importuoti“. „Pasirinkti iš kitos vietos…“ atidaro aplanką ar failą iš kitos vietos.
 - Veido išraiškos, veiksmai ir snūduriavimas. Personažas seka žymeklį, siūbuojančios dalys palietus spyruokliuoja, o suspaudus pirštais galima didinti.
 - **Lūpų sinchronizavimas** iš mikrofono ar garso failo ir **veido sekimas** iPhone ar iPad su TrueDepth
+- **Našumas**: Kadrų dažnis (Automatiškai, Baterijos taupymas, Standartinis, Sklandu). Automatinis ją sumažina energijos taupymo režimu arba įrenginiui įšilus, o įkaitus išjungia efektus.
 - **Nustatymai**: judesys, raiška, veido sekimas ir Atvirojo kodo licencijos › „Licencijos ir prekių ženklai“
 
 ## Palaikomi formatai
@@ -31,6 +33,7 @@
 - LivLiv modelio aplankas (`model.json` + `textures/`), `.livliv` / `.zip`
 - `.vrm` / `.glb` (VRM 0.x / 1.0), įskaitant failus, eksportuotus Blender skirtu VRM Add-on
 - PNGTuber aplankas: `closed.png`, `open.png` (pasirinktinai: `blink.png`, `blink-open.png`, `name.txt`)
+- Konvertuojama importuojant: `.psd`, `.k2d`, `.mbtk`, `rig.json`, `rig_manifest.json`, `rig_config.json`, `project.json`, `model.js`, PNG
 
 Failas, kurio negalima atkurti (VRM be tinklelio, Draco / Meshopt / KTX2 glaudinimas, per dideli vaizdai), atmetamas nurodant priežastį.
 
@@ -54,7 +57,8 @@ Config/                        Info.plist, macOS sandbox entitlements
 Packages/LivLivKit/            Swift package
   Sources/LivLivCore/          pure Swift: formats, rig, motion, lip sync, glTF/VRM
   Sources/LivLivKit/           Metal, RealityKit, audio, ARKit, SwiftUI views
-  Sources/LivLivSamples/       21 bundled characters (own license)
+  Sources/LivLivCore/Import/   importer: layered PSD, .k2d and part packages to LivLiv
+  Sources/LivLivSamples/       23 bundled characters (own license)
   Tests/LivLivCoreTests/       core tests (swift test)
 docs/readme/                   translations of this README
 ```
@@ -71,6 +75,7 @@ docs/readme/                   translations of this README
 | `png.ts` | `LivLivKit/CharacterStage.swift` |
 | `vrm.ts` (three.js, three-vrm) | `VRM/GLTF.swift`, `VRMModel.swift`, `VRMRig.swift`, `LivLivKit/VRMStageView.swift` |
 | `mark.ts`, `runtime/brand.ts` | `LivLivKit/Watermark.swift` |
+| `import.ts`, `import/*` | `LivLivCore/Import/*`, `LivLivKit/ImportCodec.swift`, `LivLivKit/CharacterImporter.swift` |
 
 ## Testai
 
@@ -79,7 +84,7 @@ cd Packages/LivLivKit
 swift test
 ```
 
-Patikrinta Linux: 21 pridėto personažo nuskaitymas ir po 240 kiekvieno kadrų (išraiškos, veiksmai, burna, rainelės trafaretas), keyforms, grandinių spyruokliavimas, ZIP, lūpų sinchronizavimo analizė, VRM 0.x / 1.0 nuskaitymas ir atmetimas, skinning, morph’ai ir spring bones, taip pat tai, ką rašo Blender skirtas VRM Add-on (nurodytas, bet nenaudojamas glaudinimas, `KHR_texture_transform`, sampler’iai).
+Patikrinta Linux: 23 pridėto personažo nuskaitymas ir po 240 kiekvieno kadrų (išraiškos, veiksmai, burna, rainelės trafaretas), keyforms, grandinių spyruokliavimas, ZIP, lūpų sinchronizavimo analizė, VRM 0.x / 1.0 nuskaitymas ir atmetimas, skinning, morph’ai ir spring bones, taip pat tai, ką rašo Blender skirtas VRM Add-on (nurodytas, bet nenaudojamas glaudinimas, `KHR_texture_transform`, sampler’iai). Importavimas patikrintas originalaus importavimo testų įvestimis: konvertuotas `model.json` ir paveikslėliai sutampa.
 
 ## Žinomi skirtumai ir apribojimai
 
@@ -87,9 +92,10 @@ Patikrinta Linux: 21 pridėto personažo nuskaitymas ir po 240 kiekvieno kadrų 
 - **VRM** skinning ir morph’ai skaičiuojami CPU ir kiekviename kadre įrašomi į LowLevelMesh. Modeliams su labai daug viršūnių naudokite Release kompiliavimą.
 - **Veido sekimas** naudoja ARKit (TrueDepth), todėl Mac ir Vision Pro neprieinamas. Neturint lūpų taškų, burnos atvėrimas nustatomas tik iš `jawOpen`.
 - **visionOS**: VRM lange yra apie 0,36 m aukščio.
+- **Importuoti**: skaito tik failus ir aplankus, ne URL.
 
 ## Licencija
 
 - Kodas: Apache License 2.0, kaip ir LivLiv Player (`livlivIOSPlayer/Resources/Legal/`).
-- Pridėti personažai: Apache licencija jiems **netaikoma**. Tik nekomercinis naudojimas, nurodant autorių. Kujira ir Kujira Q – CC BY-NC-SA 4.0, o Pen nesuteikiama jokių teisių. Prieš platindami perskaitykite programoje esantį „Licencijos ir prekių ženklai“.
+- Pridėti personažai: Apache licencija jiems **netaikoma**. LivLiv Featured Characters License 1.1: nemokamai nurodant autorystę, komerciškai ir kaip asmuo, bet ne kaip įmonė. Kujira ir Kujira Q – CC BY-NC-SA 4.0, o Pen nesuteikiama jokių teisių. Prieš platindami perskaitykite programoje esantį „Licencijos ir prekių ženklai“.
 - LivLiv pavadinimui ir logotipui netaikoma jokia licencija.

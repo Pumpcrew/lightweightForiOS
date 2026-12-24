@@ -16,7 +16,14 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 ZStack {
                     StageContainer(stage: model.stage)
-                    if model.stage.loading {
+                    if model.converting {
+                        VStack(spacing: 12) {
+                            ProgressView().controlSize(.large)
+                            Text("Converting to LivLiv…").font(.callout)
+                            Button("Cancel", role: .cancel) { model.cancelConversion() }
+                        }
+                        .padding().background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    } else if model.stage.loading {
                         ProgressView().controlSize(.large).padding().background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
                     }
                 }
@@ -101,11 +108,42 @@ struct Controls: View {
                     .padding(.horizontal)
                 }
             }
+            if !stage.toggles.isEmpty || stage.fullBody {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack {
+                        if stage.fullBody {
+                            Picker(selection: Binding(get: { stage.fit }, set: { stage.fit = $0 })) {
+                                Text("Head & Chest").tag(Fit.frame)
+                                Text("To the Knees").tag(Fit.knee)
+                                Text("Whole Body").tag(Fit.whole)
+                            } label: { Label("Shot", systemImage: "person.crop.rectangle") }
+                            .pickerStyle(.menu)
+                        }
+                        ForEach(stage.toggles) { t in
+                            Toggle(isOn: Binding(get: { stage.toggleState[t.id] ?? false }, set: { stage.setToggle(t.id, $0) })) {
+                                Text(verbatim: toggleLabel(t))
+                            }
+                            .toggleStyle(.button)
+                        }
+                    }
+                    .padding(.horizontal)
+                }
+            }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
-                    ForEach(ActionID.allCases, id: \.self) { a in
+                    ForEach(ActionID.curves, id: \.self) { a in
                         Button(actionLabel(a)) { stage.act(a) }.buttonStyle(.bordered)
                     }
+                    Menu {
+                        ForEach(Self.moveGroups.indices, id: \.self) { i in
+                            let g = Self.moveGroups[i]
+                            Section(g.title) {
+                                ForEach(g.moves, id: \.self) { a in Button(actionLabel(a)) { stage.act(a) } }
+                            }
+                        }
+                    } label: { Label("More Moves", systemImage: "sparkles") }
+                    .menuStyle(.button)
+                    .buttonStyle(.bordered)
                     Toggle(isOn: Binding(get: { stage.away }, set: { stage.away = $0 })) { Label("Doze", systemImage: "moon.zzz") }
                         .toggleStyle(.button)
                     Divider().frame(height: 24)
@@ -128,8 +166,34 @@ struct Controls: View {
         .disabled(stage.isEmpty)
     }
 
+    /// the keyed moves by the feeling they were made for (actions.ts KEYED)
+    static let moveGroups: [(title: LocalizedStringKey, moves: [ActionID])] = [
+        ("Happy", [.perk, .lean, .wink]), ("Shy", [.fidget, .turnAway]), ("Surprised", [.startle, .gasp, .blinks]),
+        ("Sad", [.droop, .downcast]), ("Angry", [.huff, .glare]), ("Thinking", [.ponder, .skeptical]), ("Proud", [.smug]),
+        ("Startled", [.flinch]),
+        ("Any Mood", [.bounce, .tremble, .sigh, .bow, .laugh, .lookAway, .approach, .stepBack, .squint, .closeEyes]),
+    ]
+
     private func actionLabel(_ a: ActionID) -> LocalizedStringKey {
-        switch a { case .nod: return "Nod"; case .shake: return "Shake"; case .tilt: return "Tilt"; case .hop: return "Hop"; case .shy: return "Shy" }
+        switch a {
+        case .nod: return "Nod"; case .shake: return "Shake"; case .tilt: return "Tilt"; case .hop: return "Hop"; case .shy: return "Shy"
+        case .perk: return "Perk Up"; case .lean: return "Lean In"; case .wink: return "Wink"
+        case .fidget: return "Fidget"; case .turnAway: return "Turn Away"
+        case .startle: return "Startle"; case .gasp: return "Gasp"; case .blinks: return "Double Blink"
+        case .droop: return "Droop"; case .downcast: return "Look Down"
+        case .huff: return "Huff"; case .glare: return "Glare"
+        case .ponder: return "Ponder"; case .skeptical: return "Skeptical"
+        case .smug: return "Smug"; case .flinch: return "Flinch"
+        case .bounce: return "Bounce"; case .tremble: return "Tremble"; case .sigh: return "Sigh"; case .bow: return "Bow"
+        case .laugh: return "Laugh"; case .lookAway: return "Look Away"; case .approach: return "Come Closer"; case .stepBack: return "Step Back"
+        case .squint: return "Squint"; case .closeEyes: return "Close Eyes"
+        }
+    }
+
+    /// a toggle slot's label in the app's language (the model's own text)
+    private func toggleLabel(_ t: ToggleInfo) -> String {
+        if let l = t.labels, !l.isEmpty { return pickLabel(l, lang: uiLanguage(), fallback: t.label ?? t.id) }
+        return t.label ?? t.id
     }
 }
 

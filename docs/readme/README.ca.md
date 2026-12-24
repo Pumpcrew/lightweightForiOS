@@ -19,11 +19,13 @@ Aquest projecte porta [LivLiv Player](https://github.com/livliv-dev/player), un 
 
 ## Funcions
 
-- **Personatges**: 21 personatges inclosos
+- **Personatges**: 23 personatges inclosos (LivLiv Player 0.7.4)
 - **Importa**: tria una carpeta o un fitxer que hagis posat a la carpeta Documents de l’app. L’app primer comprova que el pot obrir i després el carrega. Si no pot, un avís mostra el motiu en una vista de text que pots seleccionar i copiar.
+- **Conversió**: un `.psd` amb capes, un `.k2d` o una carpeta o un ZIP d’imatges de parts es converteix una vegada en un `.livliv` a Documents i després s’obre.
 - Carpeta Documents: a l’iPhone, l’iPad i el Vision Pro, Fitxers › Al meu iPhone › livlivIOSPlayer; al Mac, «Obre la carpeta Documents al Finder» a Importa. «Tria d’una altra ubicació…» obre una carpeta o un fitxer d’un altre lloc.
 - Expressions, accions i becaines. El personatge segueix el punter, les parts que es gronxen reboten quan les toques i pots pessigar per ampliar.
 - **Sincronització labial** des del micròfon o un fitxer d’àudio, i **seguiment facial** en un iPhone o iPad amb TrueDepth
+- **Rendiment**: Fotogrames per segon (Automàtic, Estalvi de bateria, Estàndard, Fluid). Automàtic la redueix en el mode de baix consum o quan el dispositiu s’escalfa, i desactiva els efectes quan està calent.
 - **Configuració**: moviment, resolució, seguiment facial i Llicències de codi obert › «Llicències i marques comercials»
 
 ## Formats compatibles
@@ -31,6 +33,7 @@ Aquest projecte porta [LivLiv Player](https://github.com/livliv-dev/player), un 
 - Carpeta de model LivLiv (`model.json` + `textures/`), `.livliv` / `.zip`
 - `.vrm` / `.glb` (VRM 0.x / 1.0), inclosos els fitxers exportats amb el VRM Add-on per a Blender
 - Carpeta PNGTuber: `closed.png`, `open.png` (opcional: `blink.png`, `blink-open.png`, `name.txt`)
+- Convertits en importar: `.psd`, `.k2d`, `.mbtk`, `rig.json`, `rig_manifest.json`, `rig_config.json`, `project.json`, `model.js`, PNG
 
 Un fitxer que no es pot reproduir (un VRM sense malla, compressió Draco / Meshopt / KTX2, imatges massa grans) es rebutja indicant-ne el motiu.
 
@@ -54,7 +57,8 @@ Config/                        Info.plist, macOS sandbox entitlements
 Packages/LivLivKit/            Swift package
   Sources/LivLivCore/          pure Swift: formats, rig, motion, lip sync, glTF/VRM
   Sources/LivLivKit/           Metal, RealityKit, audio, ARKit, SwiftUI views
-  Sources/LivLivSamples/       21 bundled characters (own license)
+  Sources/LivLivCore/Import/   importer: layered PSD, .k2d and part packages to LivLiv
+  Sources/LivLivSamples/       23 bundled characters (own license)
   Tests/LivLivCoreTests/       core tests (swift test)
 docs/readme/                   translations of this README
 ```
@@ -71,6 +75,7 @@ docs/readme/                   translations of this README
 | `png.ts` | `LivLivKit/CharacterStage.swift` |
 | `vrm.ts` (three.js, three-vrm) | `VRM/GLTF.swift`, `VRMModel.swift`, `VRMRig.swift`, `LivLivKit/VRMStageView.swift` |
 | `mark.ts`, `runtime/brand.ts` | `LivLivKit/Watermark.swift` |
+| `import.ts`, `import/*` | `LivLivCore/Import/*`, `LivLivKit/ImportCodec.swift`, `LivLivKit/CharacterImporter.swift` |
 
 ## Proves
 
@@ -79,7 +84,7 @@ cd Packages/LivLivKit
 swift test
 ```
 
-Comprovat a Linux: lectura dels 21 personatges inclosos i 240 fotogrames de cadascun (expressions, accions, boca, plantilla de l’iris), keyforms, rebot de cadenes, ZIP, anàlisi de sincronització labial, lectura i rebuig de VRM 0.x / 1.0, skinning, morphs i spring bones, i el que escriu el VRM Add-on per a Blender (compressió esmentada però no utilitzada, `KHR_texture_transform`, samplers).
+Comprovat a Linux: lectura dels 23 personatges inclosos i 240 fotogrames de cadascun (expressions, accions, boca, plantilla de l’iris), keyforms, rebot de cadenes, ZIP, anàlisi de sincronització labial, lectura i rebuig de VRM 0.x / 1.0, skinning, morphs i spring bones, i el que escriu el VRM Add-on per a Blender (compressió esmentada però no utilitzada, `KHR_texture_transform`, samplers). L’importador s’ha comprovat amb les entrades de prova de l’importador original: el `model.json` i les imatges convertits coincideixen.
 
 ## Diferències i límits coneguts
 
@@ -87,9 +92,10 @@ Comprovat a Linux: lectura dels 21 personatges inclosos i 240 fotogrames de cada
 - Als **VRM**, el skinning i els morphs es calculen a la CPU i s’escriuen en un LowLevelMesh a cada fotograma. Per a models amb moltíssims vèrtexs, fes servir una compilació Release.
 - El **seguiment facial** fa servir ARKit (TrueDepth), de manera que no està disponible al Mac ni al Vision Pro. Sense punts de referència dels llavis, l’obertura de la boca surt només de `jawOpen`.
 - **visionOS**: un VRM fa uns 0,36 m d’alçada a la finestra.
+- **Importa**: només llegeix fitxers i carpetes, no URL.
 
 ## Llicència
 
 - Codi: Apache License 2.0, la mateixa que LivLiv Player (`livlivIOSPlayer/Resources/Legal/`).
-- Personatges inclosos: la llicència Apache **no** s’hi aplica. Només ús no comercial i amb atribució. Kujira i Kujira Q són CC BY-NC-SA 4.0, i Pen no concedeix cap dret. Llegeix «Llicències i marques comercials» a l’app abans de distribuir-la.
+- Personatges inclosos: la llicència Apache **no** s’hi aplica. LivLiv Featured Characters License 1.1: gratuïts amb reconeixement, ús comercial també a títol individual, no com a empresa. Kujira i Kujira Q són CC BY-NC-SA 4.0, i Pen no concedeix cap dret. Llegeix «Llicències i marques comercials» a l’app abans de distribuir-la.
 - El nom i el logotip de LivLiv no estan coberts per cap llicència.

@@ -7,8 +7,8 @@ public enum ModelFormat {
     public static let version = 4
     public static let legacyFormat = "livemaker-puppet"
     public static let legacyVersion = 3
-    /// features a v4 file may require (none are defined in 4.0)
-    public static let features: [String] = []
+    /// features a v4 file may require: a full-body character (4.1), toggles (4.3)
+    public static let features: [String] = ["full_body", "toggles"]
 }
 
 /// limits a package is held to before anything is decoded (format.ts LIMITS)
@@ -17,14 +17,22 @@ public enum Limits {
     public static let texture = 8192, texels = 64 * (1 << 20)
     public static let modelJson = 4 * (1 << 20), keyforms = 32 * (1 << 20)
     public static let vertices = 1 << 21, skinned = 1 << 20
+    /// rig.parts (Parts.swift readParts)
+    public static let parts = 32, partPoints = 16, ears = 8, cheeks = 4, masses = 2, lobes = 2, cuts = 4, pins = 8, needs = 16
+    public static let maskCells = 16384, maskBytes = 65536, partVertices = 1 << 18, partWork = 1 << 22
 }
 
 /// the lattice every layer's mesh sits on, in model px
 @inline(__always) public func latticeCell(_ w: Double, _ h: Double) -> Double { max(6, (max(w, h) / 128).rounded(.toNearestOrAwayFromZero)) }
+/// a model's lattice: rig.lattice when the model pins it (a full-body model keeps the head-chest density), else latticeCell
+public func latticeOf(_ m: ModelDef) -> Double { m.rig.lattice ?? latticeCell(m.canvas.w, m.canvas.h) }
 
 // MARK: - The model, as the runtime draws it
 
-public enum LayerGroup: String, Sendable { case head, body, hair_back, hair_side, hair_front, hair_inner }
+public enum LayerGroup: String, Sendable, CaseIterable {
+    case head, body, hair_back, hair_side, hair_front, hair_inner
+    public static let allNames = allCases.map { $0.rawValue }
+}
 
 public struct BrowLine: Sendable { public var x: [Double], bottom: [Double], lid: [Double], cap: [Double]? }
 public struct Ellipse: Sendable { public var cx, cy, rx, ry: Double }
@@ -54,6 +62,10 @@ public struct Anchors: Sendable {
     public var browLines: [BrowLine?]?
     public var jaw: Jaw?
     public var chest: Ellipse?
+    /// full-body models (4.1): the body's points and ground line, the head-chest window, the lowest hair pixel
+    public var body: BodyAnchors?
+    public var frame: [Double]?
+    public var hairBottomY: Double?
 }
 
 public struct LayerDef: Sendable {
@@ -70,6 +82,9 @@ public struct LayerDef: Sendable {
     public var rigid: [Double]?
     public var blush: [String: Double]?, show: [String: Double]?, hide: [String: Double]?
     public var fall: Double?, fallEnd: Double?
+    /// the toggle slot it belongs to: "<id>" shown while on, "!<id>" while off; and its expressions kept out of `show`
+    public var toggle: String?
+    public var toggleShow: [String: Double]?
     public var roleString: String { role ?? "" }
 }
 
@@ -104,13 +119,10 @@ public struct Rig: Sendable {
     public var bulgeExtent: [Double]?
     public var neck: NeckRig?
     public var jaw: Double?
-    public init() {}
-}
-
-public struct Tuning: Sendable {
-    public var turn = 1.0, nod = 1.0, hair = 1.0, blink = 1.0, expr = 1.0, mouth = 1.0, breath = 1.0
-    public var hairFront: Double?, hairBack: Double?
-    public var gaze = 1.0
+    /// the mesh lattice's cell (model px), pinned
+    public var lattice: Double?
+    /// soft parts (format 4.3) as the file gives them: Parts.swift readParts reads them
+    public var parts: JSONValue?
     public init() {}
 }
 
@@ -121,7 +133,11 @@ public struct ExpressionDef: Sendable {
     public var key: String?
 }
 
-public struct Profile: Sendable { public var id: String; public var facing: String?; public var glasses: Bool? }
+public struct Profile: Sendable {
+    public var id: String; public var facing: String?; public var glasses: Bool?
+    /// "open_shut" (format 4.4): an eye drawn wide open or shut, never between
+    public var eyelids: String?
+}
 
 public struct Watermark: Sendable {
     public enum Kind: String, Sendable { case livliv, text, none }
@@ -149,6 +165,9 @@ public struct ModelDef: Sendable {
     public var rig: Rig
     /// whether the file gave a rig.jaw (procJaw's override) and rig.neck
     public var tuning: Tuning
+    /// brow drawing (format 4.3), toggle slots (format 4.3)
+    public var browStyle: BrowStyle?
+    public var toggles: [ToggleDef]?
     public var expressions: [ExpressionDef]?
     public var profile: Profile?
     public var tex: String?
@@ -243,6 +262,28 @@ func check(_ m: JObj) throws {
     }
     let anchors = A!
     try sane(anchors["collar_y"], "anchors.collar_y")
+    // a full-body model: its frame on the canvas, its body's points as [x, y, confidence], the hips above the ankles
+    if !isNull(anchors["frame"]) {
+        try nums(anchors["frame"], 4, 4, "anchors.frame")
+        let f = jnums(anchors["frame"])!
+        if !(f[0] >= -w && f[1] >= -h && f[2] <= 2 * w && f[3] <= 2 * h && f[2] - f[0] >= 16 && f[3] - f[1] >= 16) { throw bad("anchors.frame is not a box on the canvas") }
+    }
+    try sane(anchors["hair_bottom_y"], "anchors.hair_bottom_y")
+    if !isNull(anchors["body"]) {
+        guard let B = anchors["body"] as? JObj else { throw bad("anchors.body is not an object") }
+        for (i, k) in bodyPoints.enumerated() {
+            if i < bodyNeeds || !isNull(B[k]) { try nums(B[k] ?? [Any](), 3, 3, "anchors.body.\(k)") }
+            if i < bodyNeeds && isNull(B[k]) { throw bad("anchors.body has no \(k)") }
+        }
+        if !inRange(B["ground_y"]) { throw bad("anchors.body.ground_y is not a number in range") }
+        try sane(B["hem_y"], "anchors.body.hem_y"); try nums(B["hem_x"], 2, 2, "anchors.body.hem_x")
+        let hl = jnums(B["hip_l"])!, hr = jnums(B["hip_r"])!, al = jnums(B["ankle_l"])!, ar = jnums(B["ankle_r"])!
+        if max(hl[1], hr[1]) >= min(al[1], ar[1]) { throw bad("anchors.body has its hips below its ankles") }
+        if min(hl[1], hr[1]) <= (jnum(anchors["neck_y"]) ?? 0) + 1 { throw bad("anchors.body has its hips above its neck") }
+        let fc = jnums(anchors["face"])!
+        if !(fc[2] > fc[0]) { throw bad("anchors.face has no width") }
+        if isNull(anchors["frame"]) { throw bad("anchors.body comes without anchors.frame") }
+    }
     try fields(anchors["jaw"], "top chin half open round wide", "anchors.jaw")
     try fields(anchors["chest"], "cx cy rx ry", "anchors.chest")
     for b in try list(anchors["eyes"], Limits.eyes, "anchors.eyes") {
@@ -258,11 +299,22 @@ func check(_ m: JObj) throws {
         try nums(l["x"], n, n, "a brow line"); try nums(l["bottom"] ?? [Any](), n, n, "a brow line"); try nums(l["lid"] ?? [Any](), n, n, "a brow line")
         if !isNull(l["cap"]) { try nums(l["cap"], n, n, "a brow line") }
     }
-    try fields(m["tuning"], "turn nod hair blink expr mouth breath hairFront hairBack", "tuning")
+    try fields(m["tuning"], Tuning.keys.joined(separator: " "), "tuning")
+    if !isNull(m["brow_style"]) {
+        guard let bs = m["brow_style"] as? JObj else { throw bad("brow_style is not an object") }
+        if !isNull(bs["over_bangs_alpha"]) { guard let a = jnum(bs["over_bangs_alpha"]), a >= 0, a <= 1 else { throw bad("brow_style.over_bangs_alpha is not a number in 0..1") } }
+        if !isNull(bs["curve"]) {
+            try nums(bs["curve"], 3, 3, "brow_style.curve")
+            if jnums(bs["curve"])!.contains(where: { $0 < -1 || $0 > 1 }) { throw bad("brow_style.curve values must be in -1..1") }
+        }
+    }
     let R = jobj(m["rig"])
     try fields(m["rig"], "yaw pitch roll bulge bulge_shape hair_limit wind breath sway brow pitch_ease jaw", "rig")
     try nums(R?["bulge_extent"], 3, 5, "rig.bulge_extent"); try nums(R?["drift"], 2, 2, "rig.drift"); try nums(R?["hair_drive"], 3, 3, "rig.hair_drive")
     try fields(R?["body"], "yaw roll breath bust", "rig.body"); try fields(R?["neck"], "twist reach", "rig.neck")
+    if let lat = R?["lattice"], !isNull(lat) {
+        guard let v = jnum(lat), v == v.rounded(), v >= 6, v <= 256 else { throw bad("rig.lattice is not a whole number from 6 to 256") }
+    }
     if let hair = R?["hair"], !isNull(hair) {
         guard let hd = hair as? JObj else { throw bad("rig.hair is not an object") }
         for k in ["front", "back", "side"] { try nums(hd[k], 5, 5, "rig.hair.\(k)") }
@@ -279,7 +331,7 @@ func check(_ m: JObj) throws {
         try fields(c, "depth damp drive hang wind freq limit sigma reach", what)
         try weights(c["bias"], "\(what)'s bias")
     }
-    let cell = latticeCell(w, h)
+    let cell = jnum(R?["lattice"]) ?? latticeCell(w, h)
     let bangs = (layers.first { (jobj($0)?["group"] as? String) == "hair_front" } as? JObj)?["bones"] as? [Any]
     var images = 0, vertices = 0, skinned = 0, read = 0.0
     for Lany in layers {
@@ -298,11 +350,16 @@ func check(_ m: JObj) throws {
             if images > Limits.images { throw bad("it names more than \(Limits.images) images") }
         }
         guard let g = L["group"] as? String, groups.contains(g) else { throw bad("\(what)'s group is not one a player knows") }
-        for n in ["role", "clip", "param"] where !isNull(L[n]) && !(L[n] is String) { throw bad("\(what)'s \(n) is not text") }
+        for n in ["role", "clip", "param", "toggle"] where !isNull(L[n]) && !(L[n] is String) { throw bad("\(what)'s \(n) is not text") }
+        if let t = L["toggle"] as? String {
+            let tid = t.hasPrefix("!") ? String(t.dropFirst()) : t
+            if tid.isEmpty || tid.count > 64 { throw bad("\(what)'s toggle is not a valid id") }
+        }
         if !isNull(L["visemes"]) && !((L["visemes"] as? [Any])?.allSatisfy { $0 is String } ?? false) { throw bad("\(what)'s visemes are not text") }
         try sane(L["depth"], "\(what)'s depth"); try sane(L["fall"], "\(what)'s fall"); try sane(L["fall_end"], "\(what)'s fall_end")
         try nums(L["pivot"], 2, 2, "\(what)'s pivot"); try nums(L["range"], 2, 2, "\(what)'s range"); try nums(L["rigid"], 2, 2, "\(what)'s rigid")
         try weights(L["blush"], "\(what)'s blush"); try weights(L["show"], "\(what)'s show"); try weights(L["hide"], "\(what)'s hide")
+        try weights(L["toggle_show"], "\(what)'s toggle_show")
         let bones = try list(L["bones"], Limits.chains, "\(what)'s bones")
         guard bones.allSatisfy({ $0 is String }) else { throw bad("\(what)'s bones are not chain ids") }
         if Set(bones.compactMap { $0 as? String }).count != bones.count { throw bad("\(what) names a chain twice") }
@@ -318,6 +375,11 @@ func check(_ m: JObj) throws {
     if read > Double(Limits.texels) { throw bad("its brows layers cover \(Int(read)) pixels, more than \(Limits.texels)", .tooLarge) }
     for e in try list(m["expressions"], Limits.expressions, "expressions") {
         guard let e = e as? JObj, e["id"] is String else { throw bad("an expression has no id") }
+    }
+    for tg in try list(m["toggles"], Limits.expressions, "toggles") {
+        guard let t = tg as? JObj, let id = t["id"] as? String, !id.isEmpty, id.count <= 64 else { throw bad("a toggle has no valid id") }
+        if !isNull(t["group"]) { guard let g = t["group"] as? String, !g.isEmpty, g.count <= 64 else { throw bad("toggle \(id.prefix(60))'s group is not valid") } }
+        if !isNull(t["default"]) && jbool(t["default"]) == nil { throw bad("toggle \(id.prefix(60))'s default is not a boolean") }
     }
     if !isNull(m["keyforms"]) && !((m["keyforms"] as? String).map { matches(fileRE, $0) } ?? false) { throw bad("keyforms is not a path inside the package") }
     if !isNull(m["watermark"]) && !(m["watermark"] is String) { throw bad("its watermark is not text") }
@@ -355,9 +417,13 @@ func lower(_ m: JObj, lang: String) throws -> JObj {
         }
     }
     var tuning: JObj?
-    if var t = m["tuning"] as? JObj {
-        if let f = t["hair_front"] { t["hairFront"] = f; t["hair_front"] = nil }
-        if let b = t["hair_back"] { t["hairBack"] = b; t["hair_back"] = nil }
+    if let src = m["tuning"] as? JObj {
+        // format 4 names the feel settings in snake_case (hair_front), the runtime in camelCase (hairFront)
+        var t: JObj = [:]
+        for k in Tuning.keys {
+            let snake = k.reduce(into: "") { $0 += $1.isUppercase ? "_" + $1.lowercased() : String($1) }
+            if let v = src[snake] { t[k] = v }
+        }
         tuning = t
     }
     var out: JObj = [
@@ -366,11 +432,15 @@ func lower(_ m: JObj, lang: String) throws -> JObj {
     ]
     if let r = m["rig"] { out["rig"] = r }
     if let tuning { out["tuning"] = tuning }
+    if let bs = m["brow_style"] { out["brow_style"] = bs }
+    if let tg = m["toggles"] as? [Any], !tg.isEmpty { out["toggles"] = tg }
     if let p = m["profile"] as? JObj {
         var input: JObj = [:]
         if let f = p["facing"] { input["facing"] = f }
         if let g = p["glasses"] { input["glasses"] = g }
-        out["profile"] = ["id": p["id"] as Any, "label": "", "class": ["input": input]] as JObj
+        var prof: JObj = ["id": p["id"] as Any, "label": "", "class": ["input": input]]
+        if (p["eyelids"] as? String) == "open_shut" { prof["eyelids"] = "open_shut" }
+        out["profile"] = prof
     }
     let exprs = (m["expressions"] as? [Any] ?? []).compactMap { $0 as? JObj }.map { e -> JObj in
         let labels = jlabels(e["label"]) ?? [:], id = e["id"] as? String ?? ""
@@ -411,6 +481,13 @@ func decode(_ m: JObj, lang: String) throws -> ModelDef {
                           round: jnum(j["round"]), wide: jnum(j["wide"]))
     }
     if let c = A["chest"] as? JObj { anchors.chest = ellipse(c) }
+    anchors.frame = jnums(A["frame"])
+    anchors.hairBottomY = jnum(A["hair_bottom_y"])
+    if let B = A["body"] as? JObj {
+        var pts: [String: [Double]] = [:]
+        for k in bodyPoints { if let v = jnums(B[k]) { pts[k] = v } }
+        anchors.body = BodyAnchors(points: pts, groundY: jnum(B["ground_y"]) ?? 0, hemY: jnum(B["hem_y"]), hemX: jnums(B["hem_x"]))
+    }
 
     var layers: [LayerDef] = []
     for case let L as JObj in m["layers"] as! [Any] {
@@ -425,7 +502,7 @@ func decode(_ m: JObj, lang: String) throws -> ModelDef {
             brows: L["brows"] as? String, browTex: L["brow_tex"] as? String, webp: jbool(L["webp"]) ?? false,
             bones: (L["bones"] as? [Any])?.compactMap { $0 as? String }, rigid: jnums(L["rigid"]),
             blush: jweights(L["blush"]), show: jweights(L["show"]), hide: jweights(L["hide"]),
-            fall: jnum(L["fall"]), fallEnd: jnum(L["fall_end"])))
+            fall: jnum(L["fall"]), fallEnd: jnum(L["fall_end"]), toggle: L["toggle"] as? String, toggleShow: jweights(L["toggle_show"])))
     }
 
     var rig = Rig()
@@ -463,18 +540,17 @@ func decode(_ m: JObj, lang: String) throws -> ModelDef {
         rig.bulgeExtent = jnums(R["bulge_extent"])
         if let n = R["neck"] as? JObj, let t = jnum(n["twist"]) { rig.neck = NeckRig(twist: t, reach: jnum(n["reach"])) }
         rig.jaw = jnum(R["jaw"])
+        rig.lattice = jnum(R["lattice"])
+        if let p = R["parts"], !isNull(p) { rig.parts = JSONValue(p) }
     }
-    var tuning = Tuning()
-    if let t = m["tuning"] as? JObj {
-        if let v = jnum(t["turn"]) { tuning.turn = v }
-        if let v = jnum(t["nod"]) { tuning.nod = v }
-        if let v = jnum(t["hair"]) { tuning.hair = v }
-        if let v = jnum(t["blink"]) { tuning.blink = v }
-        if let v = jnum(t["expr"]) { tuning.expr = v }
-        if let v = jnum(t["mouth"]) { tuning.mouth = v }
-        if let v = jnum(t["breath"]) { tuning.breath = v }
-        tuning.hairFront = jnum(t["hairFront"]); tuning.hairBack = jnum(t["hairBack"])
-        if let v = jnum(t["gaze"]) { tuning.gaze = v }
+    let tuning = Tuning.own(jweights(m["tuning"]))
+    var browStyle: BrowStyle?
+    if let bs = m["brow_style"] as? JObj {
+        let c = jnums(bs["curve"])
+        browStyle = BrowStyle(overBangsAlpha: jnum(bs["over_bangs_alpha"]), curve: c.map { ($0[0], $0[1], $0[2]) })
+    }
+    let toggles: [ToggleDef]? = (m["toggles"] as? [Any])?.compactMap { $0 as? JObj }.map { t in
+        ToggleDef(id: t["id"] as? String ?? "", group: t["group"] as? String, defaultOn: jbool(t["default"]), label: jlabels(t["label"]), hotkey: t["hotkey"] as? String)
     }
     let exprs: [ExpressionDef]? = (m["expressions"] as? [Any])?.compactMap { $0 as? JObj }.map { e in
         let id = e["id"] as! String
@@ -483,7 +559,7 @@ func decode(_ m: JObj, lang: String) throws -> ModelDef {
     var profile: Profile?
     if let p = m["profile"] as? JObj, let id = p["id"] as? String {
         let input = ((p["class"] as? JObj)?["input"] as? JObj) ?? [:]
-        profile = Profile(id: id, facing: input["facing"] as? String, glasses: jbool(input["glasses"]))
+        profile = Profile(id: id, facing: input["facing"] as? String, glasses: jbool(input["glasses"]), eyelids: p["eyelids"] as? String)
     }
     var meta: ModelMeta?
     if let mm = m["meta"] as? JObj {
@@ -495,7 +571,7 @@ func decode(_ m: JObj, lang: String) throws -> ModelDef {
     }
     return ModelDef(format: (m["format"] as? String) ?? ModelFormat.legacyFormat, version: jnum(m["version"]).map { Int($0) } ?? 3,
                     name: (m["name"] as? String) ?? "", canvas: (jnum(canvas[0])!, jnum(canvas[1])!), anchors: anchors, layers: layers,
-                    rig: rig, tuning: tuning, expressions: exprs, profile: profile, tex: m["tex"] as? String, keyforms: m["keyforms"] as? String,
+                    rig: rig, tuning: tuning, browStyle: browStyle, toggles: toggles, expressions: exprs, profile: profile, tex: m["tex"] as? String, keyforms: m["keyforms"] as? String,
                     watermark: m["watermark"] as? String, meta: meta, files: (m["files"] as? JObj)?.compactMapValues { $0 as? String })
 }
 

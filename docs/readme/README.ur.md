@@ -21,11 +21,13 @@
 
 ## خصوصیات
 
-- **کردار**: ‏21 شامل کردار
+- **کردار**: ‏23 شامل کردار (LivLiv Player 0.7.4)
 - **درآمد کریں**: وہ فولڈر یا فائل منتخب کریں جو آپ نے ایپ کے Documents فولڈر میں رکھی ہو۔ ایپ پہلے جانچتی ہے کہ وہ اسے کھول سکتی ہے، پھر لوڈ کرتی ہے۔ اگر نہ کھول سکے تو ایک انتباہ وجہ ایسے ٹیکسٹ ویو میں دکھاتا ہے جسے منتخب اور کاپی کیا جا سکتا ہے۔
+- **تبدیلی**: تہوں والی `.psd`، `.k2d`، یا حصوں کی تصاویر کا فولڈر یا ZIP ایک بار دستاویزات میں `.livliv` میں تبدیل ہو کر کھلتا ہے۔
 - Documents فولڈر: iPhone، iPad اور Vision Pro پر فائلز › On My iPhone › livlivIOSPlayer؛ Mac پر درآمد کریں میں «Finder میں Documents فولڈر کھولیں»۔ «کسی اور مقام سے منتخب کریں…» کسی اور جگہ کا فولڈر یا فائل کھولتا ہے۔
 - تاثرات، حرکات اور اونگھ۔ کردار پوائنٹر کے پیچھے دیکھتا ہے، جھولتے حصے چھونے پر اچھلتے ہیں، اور چٹکی سے زوم کیا جا سکتا ہے۔
 - مائیکروفون یا آڈیو فائل سے **لب ہم آہنگی**، اور TrueDepth والے iPhone یا iPad پر **چہرے کی ٹریکنگ**
+- **کارکردگی**: فریم ریٹ (خودکار, بیٹری کی بچت, معیاری, ہموار). خودکار اسے لو پاور موڈ میں یا آلہ گرم ہونے پر کم کرتا ہے، اور زیادہ گرم ہونے پر اثرات بند کر دیتا ہے۔
 - **ترتیبات**: حرکت، ریزولیوشن، چہرے کی ٹریکنگ، اور اوپن سورس لائسنسز › «لائسنسز اور ٹریڈ مارکس»
 
 ## معاون فارمیٹس
@@ -33,6 +35,7 @@
 - LivLiv ماڈل فولڈر (`model.json` + `textures/`)، `.livliv` / `.zip`
 - `.vrm` / `.glb` ‏(VRM 0.x / 1.0)، بشمول Blender کے VRM Add-on سے ایکسپورٹ کی گئی فائلیں
 - PNGTuber فولڈر: `closed.png`، `open.png` (اختیاری: `blink.png`، `blink-open.png`، `name.txt`)
+- درآمد پر تبدیل: `.psd`, `.k2d`, `.mbtk`, `rig.json`, `rig_manifest.json`, `rig_config.json`, `project.json`, `model.js`, PNG
 
 جو فائل چلائی نہ جا سکے (میش کے بغیر VRM، Draco / Meshopt / KTX2 کمپریشن، بہت بڑی تصاویر) اسے وجہ بتا کر رد کر دیا جاتا ہے۔
 
@@ -56,7 +59,8 @@ Config/                        Info.plist, macOS sandbox entitlements
 Packages/LivLivKit/            Swift package
   Sources/LivLivCore/          pure Swift: formats, rig, motion, lip sync, glTF/VRM
   Sources/LivLivKit/           Metal, RealityKit, audio, ARKit, SwiftUI views
-  Sources/LivLivSamples/       21 bundled characters (own license)
+  Sources/LivLivCore/Import/   importer: layered PSD, .k2d and part packages to LivLiv
+  Sources/LivLivSamples/       23 bundled characters (own license)
   Tests/LivLivCoreTests/       core tests (swift test)
 docs/readme/                   translations of this README
 ```
@@ -73,6 +77,7 @@ docs/readme/                   translations of this README
 | `png.ts` | `LivLivKit/CharacterStage.swift` |
 | `vrm.ts` (three.js, three-vrm) | `VRM/GLTF.swift`, `VRMModel.swift`, `VRMRig.swift`, `LivLivKit/VRMStageView.swift` |
 | `mark.ts`, `runtime/brand.ts` | `LivLivKit/Watermark.swift` |
+| `import.ts`, `import/*` | `LivLivCore/Import/*`, `LivLivKit/ImportCodec.swift`, `LivLivKit/CharacterImporter.swift` |
 
 ## ٹیسٹ
 
@@ -81,7 +86,7 @@ cd Packages/LivLivKit
 swift test
 ```
 
-Linux پر جانچا گیا: 21 شامل کرداروں کو پڑھنا اور ہر ایک کے 240 فریم چلانا (تاثرات، حرکات، منہ، آئرس اسٹینسل)، keyforms، زنجیروں کا اچھلنا، ZIP، لب ہم آہنگی کا تجزیہ، VRM 0.x / 1.0 کو پڑھنا اور رد کرنا، skinning، morphs اور spring bones، اور وہ جو Blender کا VRM Add-on لکھتا ہے (نام دیا گیا مگر غیر استعمال شدہ کمپریشن، `KHR_texture_transform`، samplers)۔
+Linux پر جانچا گیا: 23 شامل کرداروں کو پڑھنا اور ہر ایک کے 240 فریم چلانا (تاثرات، حرکات، منہ، آئرس اسٹینسل)، keyforms، زنجیروں کا اچھلنا، ZIP، لب ہم آہنگی کا تجزیہ، VRM 0.x / 1.0 کو پڑھنا اور رد کرنا، skinning، morphs اور spring bones، اور وہ جو Blender کا VRM Add-on لکھتا ہے (نام دیا گیا مگر غیر استعمال شدہ کمپریشن، `KHR_texture_transform`، samplers)۔ درآمد کنندہ کو اصل درآمد کنندہ کے اپنے ٹیسٹ اِن پٹ سے جانچا گیا: تبدیل شدہ `model.json` اور تصاویر یکساں ہیں۔
 
 ## معلوم فرق اور حدود
 
@@ -89,11 +94,12 @@ Linux پر جانچا گیا: 21 شامل کرداروں کو پڑھنا اور 
 - **VRM** میں skinning اور morphs CPU پر حساب ہوتے ہیں اور ہر فریم LowLevelMesh میں لکھے جاتے ہیں۔ بہت زیادہ ورٹیکس والے ماڈلز کے لیے Release بلڈ استعمال کریں۔
 - **چہرے کی ٹریکنگ** ARKit ‏(TrueDepth) استعمال کرتی ہے، اس لیے Mac اور Vision Pro پر دستیاب نہیں۔ ہونٹوں کے نشانات نہ ہونے سے منہ کا کھلنا صرف `jawOpen` سے طے ہوتا ہے۔
 - **visionOS**: VRM ونڈو میں تقریباً 0.36 m اونچا ہوتا ہے۔
+- **درآمد کریں**: صرف فائلیں اور فولڈر پڑھتا ہے، URL نہیں۔
 
 ## لائسنس
 
 - کوڈ: LivLiv Player کی طرح Apache License 2.0 ‏(`livlivIOSPlayer/Resources/Legal/`)۔
-- شامل کردار: ان پر Apache لائسنس **لاگو نہیں** ہوتا۔ صرف غیر تجارتی استعمال، انتساب کے ساتھ۔ Kujira اور Kujira Q کا لائسنس CC BY-NC-SA 4.0 ہے، اور Pen کے لیے کوئی حق نہیں دیا گیا۔ تقسیم سے پہلے ایپ میں «لائسنسز اور ٹریڈ مارکس» پڑھیں۔
+- شامل کردار: ان پر Apache لائسنس **لاگو نہیں** ہوتا۔ LivLiv Featured Characters License 1.1: حوالہ دینے پر مفت، انفرادی طور پر تجارتی استعمال بھی، کمپنی کے طور پر نہیں۔ Kujira اور Kujira Q کا لائسنس CC BY-NC-SA 4.0 ہے، اور Pen کے لیے کوئی حق نہیں دیا گیا۔ تقسیم سے پہلے ایپ میں «لائسنسز اور ٹریڈ مارکس» پڑھیں۔
 - LivLiv کا نام اور لوگو کسی لائسنس میں شامل نہیں۔
 
 </div>

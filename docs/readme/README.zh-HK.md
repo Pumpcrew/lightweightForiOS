@@ -19,11 +19,13 @@
 
 ## 功能
 
-- **角色**：內建 21 個角色
+- **角色**：內建 23 個角色 (LivLiv Player 0.7.4)
 - **匯入**：選擇你放進 App 的 Documents 資料夾中的資料夾或檔案，App 會先檢查能否打開，再進行載入。無法打開時，會在可選取、可拷貝的文字視圖提示框中顯示原因。
+- **轉換**: 分層 `.psd`、`.k2d`，或部件圖片的資料夾或 ZIP 會先轉換為 `.livliv` 並存入「文件」，然後打開。
 - Documents 資料夾位置：在 iPhone、iPad 和 Vision Pro 上為「檔案」app › 我的 iPhone › livlivIOSPlayer；在 Mac 上為匯入中的「在 Finder 中打開 Documents 資料夾」。「從其他位置選擇⋯」可以打開其他位置的資料夾或檔案。
 - 表情、動作和打瞌睡。角色會跟隨指標，點一下時擺動部件會彈動，也可以雙指開合縮放。
 - 透過麥克風或音訊檔進行**口型同步**，在配備原深感相機的 iPhone 或 iPad 上進行**臉部追蹤**
+- **效能**: 幀率 (自動, 慳電, 標準, 流暢). 自動模式在低耗電模式下或裝置變熱時降低影格速率，過熱時關閉效果。
 - **設定**：動作、解析度、臉部追蹤，以及開源授權 ›「授權與商標」
 
 ## 支援的格式
@@ -31,6 +33,7 @@
 - LivLiv 模型資料夾（`model.json` + `textures/`）、`.livliv` / `.zip`
 - `.vrm` / `.glb`（VRM 0.x / 1.0），包括以 Blender 版 VRM Add-on 輸出的檔案
 - PNGTuber 資料夾：`closed.png`、`open.png`（選用：`blink.png`、`blink-open.png`、`name.txt`）
+- 匯入時轉換: `.psd`, `.k2d`, `.mbtk`, `rig.json`, `rig_manifest.json`, `rig_config.json`, `project.json`, `model.js`, PNG
 
 無法播放的檔案（沒有網格的 VRM、Draco / Meshopt / KTX2 壓縮、過大的影像）會被拒絕並說明原因。
 
@@ -54,7 +57,8 @@ Config/                        Info.plist, macOS sandbox entitlements
 Packages/LivLivKit/            Swift package
   Sources/LivLivCore/          pure Swift: formats, rig, motion, lip sync, glTF/VRM
   Sources/LivLivKit/           Metal, RealityKit, audio, ARKit, SwiftUI views
-  Sources/LivLivSamples/       21 bundled characters (own license)
+  Sources/LivLivCore/Import/   importer: layered PSD, .k2d and part packages to LivLiv
+  Sources/LivLivSamples/       23 bundled characters (own license)
   Tests/LivLivCoreTests/       core tests (swift test)
 docs/readme/                   translations of this README
 ```
@@ -71,6 +75,7 @@ docs/readme/                   translations of this README
 | `png.ts` | `LivLivKit/CharacterStage.swift` |
 | `vrm.ts` (three.js, three-vrm) | `VRM/GLTF.swift`, `VRMModel.swift`, `VRMRig.swift`, `LivLivKit/VRMStageView.swift` |
 | `mark.ts`, `runtime/brand.ts` | `LivLivKit/Watermark.swift` |
+| `import.ts`, `import/*` | `LivLivCore/Import/*`, `LivLivKit/ImportCodec.swift`, `LivLivKit/CharacterImporter.swift` |
 
 ## 測試
 
@@ -79,7 +84,7 @@ cd Packages/LivLivKit
 swift test
 ```
 
-在 Linux 上驗證的內容：讀取 21 個內建角色並各播放 240 格（表情、動作、嘴型、虹膜模板），關鍵形態，鏈條彈動，ZIP，口型同步分析，讀取和拒絕 VRM 0.x / 1.0，蒙皮、變形和彈簧骨骼，以及 Blender 版 VRM Add-on 寫入的內容（只列出名稱而未使用的壓縮、`KHR_texture_transform`、取樣器）。
+在 Linux 上驗證的內容：讀取 23 個內建角色並各播放 240 格（表情、動作、嘴型、虹膜模板），關鍵形態，鏈條彈動，ZIP，口型同步分析，讀取和拒絕 VRM 0.x / 1.0，蒙皮、變形和彈簧骨骼，以及 Blender 版 VRM Add-on 寫入的內容（只列出名稱而未使用的壓縮、`KHR_texture_transform`、取樣器）。匯入器已用原版匯入器自身的測試輸入核對：轉換出的 `model.json` 和圖片與原版一致。
 
 ## 已知差異與限制
 
@@ -87,9 +92,10 @@ swift test
 - **VRM** 的蒙皮和變形在 CPU 上計算，每格寫入 LowLevelMesh。頂點非常多的模型建議使用 Release 建置。
 - **臉部追蹤**使用 ARKit（原深感），因此在 Mac 和 Vision Pro 上無法使用。由於沒有嘴唇特徵點，張嘴程度只由 `jawOpen` 決定。
 - **visionOS**：VRM 在視窗中高約 0.36 m。
+- **匯入**: 只讀取檔案和資料夾，不讀取 URL。
 
 ## 授權
 
 - 程式碼：與 LivLiv Player 相同的 Apache License 2.0（`livlivIOSPlayer/Resources/Legal/`）
-- 內建角色：**不適用** Apache 授權。僅限非商業用途，並須署名。Kujira 和 Kujira Q 為 CC BY-NC-SA 4.0，Pen 不授予任何權利。散布前請閱讀 App 中的「授權與商標」。
+- 內建角色：**不適用** Apache 授權。LivLiv Featured Characters License 1.1：註明出處即可免費使用，個人亦可商用，公司不可。Kujira 和 Kujira Q 為 CC BY-NC-SA 4.0，Pen 不授予任何權利。散布前請閱讀 App 中的「授權與商標」。
 - LivLiv 名稱和標誌不在任何授權範圍內。

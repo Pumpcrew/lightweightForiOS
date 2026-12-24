@@ -5,15 +5,19 @@ import LivLivCore
 import Metal
 import QuartzCore
 
-/// The renderer: puppet.ts render() / drawLayer() / drawMasks() and mark.ts on Metal. One shader with three modes
-/// (a layer; an eye's whites as coverage into the mask texture; an iris times its whites), premultiplied alpha
-/// blending (ONE, ONE_MINUS_SRC_ALPHA), the stencil that keeps an iris inside its eye at rest, and the mask pass that
-/// cuts it softly once it moves. The puppet (LivLivCore) says what to draw; this executes it.
+/// The renderer: puppet.ts render() / drawLayer() / drawMasks() and mark.ts on Metal. One shader with eight modes
+/// (a layer; an eye's whites as coverage into the mask texture; an iris times its whites; the bangs' shadow; the hair's
+/// ring of light; far-side turn shading; the eye socket's shadow; a smile patch with its eyes switched on their own),
+/// three blends (premultiplied over, multiply, glow), the stencil that keeps an iris inside its eye at rest (and the
+/// bangs' shadow on the face), and the mask pass that cuts the iris softly once it moves. The puppet (LivLivCore) says
+/// what to draw; this executes it.
 @MainActor
 public final class MetalRenderer {
     public let device: MTLDevice
     let queue: MTLCommandQueue
     private let mainPipe: MTLRenderPipelineState
+    private let multiplyPipe: MTLRenderPipelineState
+    private let glowPipe: MTLRenderPipelineState
     private let stencilPipe: MTLRenderPipelineState
     private let maskPipes: [MTLRenderPipelineState]
     private let noStencil: MTLDepthStencilState
@@ -30,10 +34,14 @@ public final class MetalRenderer {
     public struct Uniforms {
         public var view: SIMD4<Float>
         public var maskSel: SIMD4<Float>
+        public var light: SIMD4<Float> = .zero
+        public var eyesL: SIMD4<Float> = .zero
+        public var eyesR: SIMD4<Float> = .zero
         public var alpha: Float
         public var cut: Float
         public var soft: Float
         public var mode: Int32
+        public var zone: Float = 0
         public init(view: SIMD4<Float>, maskSel: SIMD4<Float>, alpha: Float, cut: Float, soft: Float, mode: Int32) {
             self.view = view; self.maskSel = maskSel; self.alpha = alpha; self.cut = cut; self.soft = soft; self.mode = mode
         }
@@ -42,14 +50,15 @@ public final class MetalRenderer {
     static let shaderSource = """
     #include <metal_stdlib>
     using namespace metal;
-    struct Uniforms { float4 view; float4 maskSel; float alpha; float cut; float soft; int mode; };
-    struct VOut { float4 position [[position]]; float2 uv; };
+    struct Uniforms { float4 view; float4 maskSel; float4 light; float4 eyesL; float4 eyesR; float alpha; float cut; float soft; int mode; float zone; };
+    struct VOut { float4 position [[position]]; float2 uv; float2 pos; };
     vertex VOut livliv_vertex(uint vid [[vertex_id]], const device float2 *pos [[buffer(0)]], const device float2 *uv [[buffer(1)]],
                               constant Uniforms &u [[buffer(2)]]) {
         VOut o;
         float2 p = pos[vid] * u.view.xy + u.view.zw;
         o.position = float4(p.x, -p.y, 0.0, 1.0);
         o.uv = uv[vid];
+        o.pos = pos[vid];
         return o;
     }
     fragment float4 livliv_fragment(VOut in [[stage_in]], texture2d<float> tex [[texture(0)]], texture2d<float> mask [[texture(1)]],
@@ -57,6 +66,43 @@ public final class MetalRenderer {
         float4 c = tex.sample(s, in.uv);
         if (c.a < u.cut) discard_fragment();
         if (u.mode == 1) return float4(c.a);
+        if (u.mode == 7) {
+            float z = 0.0;
+            float4 E[2] = { u.eyesL, u.eyesR };
+            for (int i = 0; i < 2; i++) {
+                float2 q = abs(in.uv - E[i].xy) / E[i].zw; q *= q; q *= q;
+                z = max(z, 1.0 - smoothstep(1.0, \(String(format: "%.2f", SmileEyes.soft)), sqrt(sqrt(q.x + q.y))));
+            }
+            return c * mix(u.alpha, u.zone, z);
+        }
+        if (u.mode == 3) { float a = c.a * u.alpha; return float4(0.48 * a, 0.76 * a, 0.68 * a, 0.0); }
+        if (u.mode == 4) {
+            float2 q = (in.pos - u.light.xy) / u.light.zw;
+            float arch = q.y + 0.24 * q.x * q.x;
+            float band = exp(-arch * arch * 44.0) * exp(-q.x * q.x * 1.35);
+            float s1 = 0.5 + 0.5 * sin(q.x * 16.0 + 0.4) * cos(q.x * 27.0 - 0.5);
+            float notch = 0.22 + 0.78 * pow(max(s1, 0.0), 1.35);
+            float lum = dot(c.rgb, float3(0.299, 0.587, 0.114));
+            float inkKeep = smoothstep(0.09, 0.24, lum);
+            float whiteGuard = 1.0 - 0.55 * smoothstep(0.78, 0.98, lum);
+            float g = band * notch * inkKeep * whiteGuard * c.a * u.alpha;
+            float3 tint = mix(c.rgb, float3(1.0, 0.99, 0.97), 0.46);
+            return float4(tint * g, 0.0);
+        }
+        if (u.mode == 5) {
+            float dir = u.light.w;
+            float nx = (in.pos.x - u.light.x) / max(1.0, u.light.z);
+            float side = smoothstep(0.18, 1.05, nx * dir);
+            float vig = 1.0 - smoothstep(0.20, 1.30, abs((in.pos.y - u.light.y) / max(1.0, u.light.z)));  // (GLSL's smoothstep(1.30, 0.20, x): Metal leaves reversed edges undefined)
+            float a = side * vig * c.a * u.alpha;
+            return float4(0.42 * a, 0.72 * a, 0.66 * a, 0.0);
+        }
+        if (u.mode == 6) {
+            float ty = (in.pos.y - u.light.y) / max(1.0, u.light.w);
+            float topBand = (1.0 - smoothstep(0.02, 0.26, ty)) * smoothstep(-0.10, 0.02, ty);
+            float a = topBand * c.a * u.alpha;
+            return float4(0.52 * a, 0.64 * a, 0.44 * a, 0.0);
+        }
         if (u.mode == 2) {
             uint2 q = uint2(in.position.xy);
             float m = 0.0;
@@ -74,7 +120,8 @@ public final class MetalRenderer {
         self.device = device; self.queue = queue
         let lib = try device.makeLibrary(source: Self.shaderSource, options: nil)
         let vfn = lib.makeFunction(name: "livliv_vertex"), ffn = lib.makeFunction(name: "livliv_fragment")
-        func pipe(_ format: MTLPixelFormat, stencil: Bool, blend: Bool, write: MTLColorWriteMask) throws -> MTLRenderPipelineState {
+        func pipe(_ format: MTLPixelFormat, stencil: Bool, blend: Bool, write: MTLColorWriteMask,
+                  factors: (MTLBlendFactor, MTLBlendFactor, MTLBlendFactor, MTLBlendFactor) = (.one, .oneMinusSourceAlpha, .one, .oneMinusSourceAlpha)) throws -> MTLRenderPipelineState {
             let d = MTLRenderPipelineDescriptor()
             d.vertexFunction = vfn; d.fragmentFunction = ffn
             d.colorAttachments[0].pixelFormat = format
@@ -83,13 +130,17 @@ public final class MetalRenderer {
                 let a = d.colorAttachments[0]!
                 a.isBlendingEnabled = true
                 a.rgbBlendOperation = .add; a.alphaBlendOperation = .add
-                a.sourceRGBBlendFactor = .one; a.sourceAlphaBlendFactor = .one
-                a.destinationRGBBlendFactor = .oneMinusSourceAlpha; a.destinationAlphaBlendFactor = .oneMinusSourceAlpha
+                a.sourceRGBBlendFactor = factors.0; a.destinationRGBBlendFactor = factors.1
+                a.sourceAlphaBlendFactor = factors.2; a.destinationAlphaBlendFactor = factors.3
             }
             if stencil { d.stencilAttachmentPixelFormat = .stencil8 }
             return try device.makeRenderPipelineState(descriptor: d)
         }
         mainPipe = try pipe(colorFormat, stencil: true, blend: true, write: .all)
+        // the colour times (1 - src), alpha kept: shadows and shading (gl.blendFuncSeparate(ZERO, ONE_MINUS_SRC_COLOR, ZERO, ONE))
+        multiplyPipe = try pipe(colorFormat, stencil: true, blend: true, write: .all, factors: (.zero, .oneMinusSourceColor, .zero, .one))
+        // src added as far as the canvas is covered there, alpha kept: the hair's ring of light (DST_ALPHA, ONE, ZERO, ONE)
+        glowPipe = try pipe(colorFormat, stencil: true, blend: true, write: .all, factors: (.destinationAlpha, .one, .zero, .one))
         stencilPipe = try pipe(colorFormat, stencil: true, blend: true, write: [])
         maskPipes = try [MTLColorWriteMask.red, .green, .blue, .alpha].map { try pipe(.rgba8Unorm, stencil: false, blend: false, write: $0) }
         func ds(_ f: MTLCompareFunction, _ pass: MTLStencilOperation, enabled: Bool) -> MTLDepthStencilState {
@@ -114,20 +165,30 @@ public final class MetalRenderer {
 
     // MARK: Resources
 
-    /// a premultiplied RGBA picture as a mipmapped texture (the original's texImage2D + generateMipmap)
+    /// a premultiplied RGBA picture as a mipmapped texture (the original's texImage2D + generateMipmap). A character's
+    /// pictures go to GPU-private memory (copied there once by the GPU, which may then compress them losslessly and reads
+    /// them faster); `mipmapped: false` (the mark, redrawn as it blinks) stays where the CPU writes it
     public func texture(_ img: DecodedImage, mipmapped: Bool = true) -> MTLTexture? {
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: img.width, height: img.height, mipmapped: mipmapped)
         d.usage = [.shaderRead]
-        d.storageMode = .shared
-        guard let t = device.makeTexture(descriptor: d) else { return nil }
-        img.premultiplied.withUnsafeBytes { buf in
-            t.replace(region: MTLRegionMake2D(0, 0, img.width, img.height), mipmapLevel: 0, withBytes: buf.baseAddress!, bytesPerRow: img.width * 4)
+        if !mipmapped {
+            d.storageMode = .shared
+            guard let t = device.makeTexture(descriptor: d) else { return nil }
+            img.premultiplied.withUnsafeBytes { buf in
+                t.replace(region: MTLRegionMake2D(0, 0, img.width, img.height), mipmapLevel: 0, withBytes: buf.baseAddress!, bytesPerRow: img.width * 4)
+            }
+            return t
         }
-        if mipmapped && t.mipmapLevelCount > 1, let cb = queue.makeCommandBuffer(), let blit = cb.makeBlitCommandEncoder() {
-            blit.generateMipmaps(for: t)
-            blit.endEncoding()
-            cb.commit()
-        }
+        d.storageMode = .private
+        guard let t = device.makeTexture(descriptor: d),
+              let staging = img.premultiplied.withUnsafeBytes({ device.makeBuffer(bytes: $0.baseAddress!, length: $0.count, options: .storageModeShared) }),
+              let cb = queue.makeCommandBuffer(), let blit = cb.makeBlitCommandEncoder() else { return nil }
+        blit.copy(from: staging, sourceOffset: 0, sourceBytesPerRow: img.width * 4, sourceBytesPerImage: img.width * img.height * 4,
+                  sourceSize: MTLSize(width: img.width, height: img.height, depth: 1), to: t, destinationSlice: 0, destinationLevel: 0,
+                  destinationOrigin: MTLOrigin(x: 0, y: 0, z: 0))
+        if t.mipmapLevelCount > 1 { blit.generateMipmaps(for: t) }
+        blit.endEncoding()
+        cb.commit()
         return t
     }
 
@@ -172,6 +233,7 @@ public final class MetalRenderer {
         public var texture: MTLTexture
         public var uniforms: Uniforms
         public var stencil: DrawCommand.Stencil
+        public var blend: DrawCommand.Blend = .normal
     }
 
     /// draws a puppet's frame (and the mark, and anything after) into `drawable`'s texture
@@ -218,8 +280,10 @@ public final class MetalRenderer {
                 case .custom(let v): pos = v; mouthCopies.append(v)
                 }
                 let sel = SIMD4<Float>(c.maskChannel == 0 ? 1 : 0, c.maskChannel == 1 ? 1 : 0, c.maskChannel == 2 ? 1 : 0, c.maskChannel == 3 ? 1 : 0)
+                var u = Uniforms(view: view, maskSel: sel, alpha: c.alpha, cut: c.cut, soft: c.soft, mode: c.mode)
+                u.light = c.light; u.eyesL = c.eyesL; u.eyesR = c.eyesR; u.zone = c.zone
                 add(Item(positions: pos, uvs: G.uvs, indices: G.indices, indexCount: G.indexCount, texture: tex,
-                         uniforms: Uniforms(view: view, maskSel: sel, alpha: c.alpha, cut: c.cut, soft: c.soft, mode: c.mode), stencil: c.stencil))
+                         uniforms: u, stencil: c.stencil, blend: c.blend))
             }
         }
         for it in extra { add(it) }
@@ -263,11 +327,19 @@ public final class MetalRenderer {
         enc.setFragmentSamplerState(sampler, index: 0)
         enc.setFragmentTexture(needMask ? maskTex : nil, index: 1)
         if !needMask, let any = items.first?.0.texture { enc.setFragmentTexture(any, index: 1) }
+        // state changes only when they change (a frame is mostly plain layers: one pipeline, no stencil)
+        var curPipe: MTLRenderPipelineState?, curDS: MTLDepthStencilState?, curRef: UInt32 = .max
+        func use(_ p: MTLRenderPipelineState, _ d: MTLDepthStencilState, _ r: UInt32?) {
+            if curPipe !== p { enc.setRenderPipelineState(p); curPipe = p }
+            if curDS !== d { enc.setDepthStencilState(d); curDS = d }
+            if let r, r != curRef { enc.setStencilReferenceValue(r); curRef = r }
+        }
         for (it, off) in items {
+            let colour = it.blend == .multiply ? multiplyPipe : it.blend == .glow ? glowPipe : mainPipe
             switch it.stencil {
-            case .none: enc.setRenderPipelineState(mainPipe); enc.setDepthStencilState(noStencil)
-            case .write(let r): enc.setRenderPipelineState(stencilPipe); enc.setDepthStencilState(writeStencil); enc.setStencilReferenceValue(UInt32(r))
-            case .test(let r): enc.setRenderPipelineState(mainPipe); enc.setDepthStencilState(testStencil); enc.setStencilReferenceValue(UInt32(r))
+            case .none: use(colour, noStencil, nil)
+            case .write(let r): use(stencilPipe, writeStencil, UInt32(r))
+            case .test(let r): use(colour, testStencil, UInt32(r))
             }
             encode(enc, it, vb, off)
         }

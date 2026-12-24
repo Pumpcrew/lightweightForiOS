@@ -91,19 +91,43 @@ public enum CharacterLoader {
             guard let d = files.data(path) ?? files.data(p) else { throw LivLivError(.missingFile, "LivLiv: \(path) is not among the files") }
             return try ImageDecoder.decode(d, name: path)
         }
-        var images: [LayerImages] = [], textures: [LoadedModel.Textures] = []
-        var texels = 0
+        // every layer's pictures decoded side by side (ImageIO and the redraw are the bulk of a load): a layer each, as many
+        // at once as the device has cores, in the model's order when they are all in
+        let n = model.layers.count
+        // the pictures' sizes from their headers first: a model too large is refused before anything of it is decoded
+        var headerTexels = 0
         for L in model.layers {
-            let main = try image(L, L.texture)
-            let frames = try (L.frames ?? []).map { try image(L, $0) }
-            let mask = try L.mask.map { try image(L, $0) }, talk = try L.talk.map { try image(L, $0) }, brows = try L.browTex.map { try image(L, $0) }
-            for d in [main] + frames + [mask, talk, brows].compactMap({ $0 }) {
+            for p in [L.texture] + (L.frames ?? []) + [L.mask, L.talk, L.browTex].compactMap({ $0 }) {
+                let path = L.webp && p.hasSuffix(".png") ? String(p.dropLast(4)) + ".webp" : p
+                if let d = files.data(path) ?? files.data(p), let (w, h) = ImageDecoder.size(d) { headerTexels += w * h }
+            }
+            if headerTexels > Limits.texels { throw LivLivError(.tooLarge, "LivLiv: this model's images are too large (\(Limits.texels) pixels in all at most)") }
+        }
+        let slots = UnsafeMutableBufferPointer<Result<(LoadedModel.Textures, LayerImages), Error>?>.allocate(capacity: n)
+        slots.initialize(repeating: nil)
+        defer { slots.deinitialize(); slots.deallocate() }
+        DispatchQueue.concurrentPerform(iterations: n) { i in
+            let L = model.layers[i]
+            let r = Result { () throws -> (LoadedModel.Textures, LayerImages) in
+                let main = try image(L, L.texture)
+                let frames = try (L.frames ?? []).map { try image(L, $0) }
+                let mask = try L.mask.map { try image(L, $0) }, talk = try L.talk.map { try image(L, $0) }, brows = try L.browTex.map { try image(L, $0) }
+                // the rig measures only these: every main picture (eyes, lids, bangs, brows) and the frames' and masks' alpha
+                return (.init(main: main, frames: frames, mask: mask, talk: talk, brows: brows),
+                        LayerImages(main: main.straight(), frames: frames.map { $0.straight() }, mask: mask?.straight(), talk: nil, brows: brows?.straight()))
+            }
+            slots[i] = r  // (each iteration its own slot)
+        }
+        var images: [LayerImages] = [], textures: [LoadedModel.Textures] = []
+        images.reserveCapacity(n); textures.reserveCapacity(n)
+        var texels = 0
+        for r in slots {
+            let (t, im) = try r!.get()
+            for d in [t.main] + t.frames + [t.mask, t.talk, t.brows].compactMap({ $0 }) {
                 texels += d.width * d.height
                 if texels > Limits.texels { throw LivLivError(.tooLarge, "LivLiv: this model's images are too large (\(Limits.texels) pixels in all at most)") }
             }
-            textures.append(.init(main: main, frames: frames, mask: mask, talk: talk, brows: brows))
-            // the rig measures only these: every main picture (eyes, lids, bangs, brows) and the frames' and masks' alpha
-            images.append(LayerImages(main: main.straight(), frames: frames.map { $0.straight() }, mask: mask?.straight(), talk: nil, brows: brows?.straight()))
+            textures.append(t); images.append(im)
         }
         var keyforms: KeyformFile?
         if let kfPath = model.keyforms {

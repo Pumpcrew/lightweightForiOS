@@ -47,6 +47,18 @@ public final class CharacterStage: ObservableObject {
     /// changes when a new VRM is in, so its view rebuilds its scene
     @Published public private(set) var vrmGeneration = 0
     @Published public var away = false { didSet { composer.actions.away = away } }
+    /// the loaded LivLiv character's toggle slots (format 4.3) and which are on
+    @Published public private(set) var toggles: [ToggleInfo] = []
+    @Published public private(set) var toggleState: [String: Bool] = [:]
+    /// a full-body character (it stands on a ground line) and what the view shows of it
+    @Published public private(set) var fullBody = false
+    @Published public var fit = Fit.frame { didSet { if case .puppet(let p, _) = content { p.fit = fit } } }
+    /// the loaded character's feel settings, live (Settings' sliders and the effects)
+    @Published public private(set) var tuning = Tuning()
+    /// the loaded character's own feel settings, as its file has them (what the app's overrides go over)
+    public private(set) var ownTuning = Tuning()
+    /// what the device lets the stage spend on a frame (rate, pixels, effects)
+    public let performance = PerformanceGovernor()
 
     public let composer = PoseComposer()
     public private(set) var content: Content = .none
@@ -83,6 +95,7 @@ public final class CharacterStage: ObservableObject {
                 let loaded = try CharacterLoader.loadModel(files, lang: lang)
                 let p = Puppet()
                 try p.load(loaded.model, images: loaded.images, keyforms: loaded.keyforms)
+                p.update(0)  // the first mesh made here, off the main thread: the first frame on stage costs no more than any
                 return Handoff(value: (loaded, p))
             }.value.value
             guard token == loadToken else { return }
@@ -95,6 +108,7 @@ public final class CharacterStage: ObservableObject {
             var tex: [String: MTLTexture] = [:]
             for (k, d) in png.pictures { tex[k] = r.texture(d) }
             content = .png(png, tex)
+            resetLivLivState()
             composer.bodyRollShare = 0
             composer.actions.bodyYawShare = 0
             composer.actions.halfBody = false
@@ -118,6 +132,7 @@ public final class CharacterStage: ObservableObject {
             }.value.value
             guard token == loadToken else { return }
             content = .vrm(built.0, built.1)
+            resetLivLivState()
             composer.bodyRollShare = 0
             composer.actions.bodyYawShare = 0
             composer.actions.halfBody = false
@@ -147,6 +162,20 @@ public final class CharacterStage: ObservableObject {
         composer.bodyRollShare = m.rig.body.roll * m.tuning.turn
         composer.actions.bodyYawShare = m.rig.body.yaw * m.tuning.turn
         composer.actions.halfBody = p.cutBottom
+        composer.grounded = p.grounded
+        composer.overlayExpressions = true
+        composer.blinkRate = p.tuning.blink
+        composer.mouthGain = p.tuning.mouth
+        composer.blinkHold = p.blinkHandover ? blinkHoldTime : 0
+        composer.holding = { [weak p] in p?.touching ?? false }
+        composer.reacting = { [weak p] in p?.touchReactionShown != nil }
+        p.fit = fit
+        p.effectsEnabled = performance.effectsAllowed
+        fullBody = p.grounded
+        toggles = p.toggles
+        toggleState = p.toggleState
+        tuning = p.tuning
+        ownTuning = m.tuning
         title = m.name.isEmpty ? source.name : m.name
         kind = source.kind
         var ex = (m.expressions ?? []).map { ExpressionItem(id: $0.id, label: pickLabel($0.labels ?? [langOf($0.label): $0.label], lang: uiLanguage(), fallback: $0.id)) }
@@ -172,6 +201,9 @@ public final class CharacterStage: ObservableObject {
         composer.neutral()
     }
 
+    /// how long the idle holds each blink shut with the puppet's blink hand-over (params.ts BLINK_HOLD)
+    private let blinkHoldTime = 0.035
+
     /// an English key the app's String Catalog translates (as are a VRM's Happy, Angry, Sad, Relaxed, Surprised)
     private func localizedSmile() -> String { "Smile" }
 
@@ -184,7 +216,40 @@ public final class CharacterStage: ObservableObject {
     public func unload() {
         loadToken += 1
         content = .none; title = ""; kind = nil; setExpressions([]); info = CharacterInfo(); mark = (.none, nil, true)
+        resetLivLivState()
+        markCache = nil
     }
+
+    /// what only a LivLiv character has, gone with it (a PNGTuber or a VRM loaded in its place)
+    private func resetLivLivState() {
+        composer.grounded = false
+        composer.overlayExpressions = false
+        composer.blinkRate = 1; composer.blinkHold = 0; composer.mouthGain = 1
+        composer.holding = { false }; composer.reacting = { false }
+        fullBody = false; toggles = []; toggleState = [:]; tuning = Tuning(); ownTuning = Tuning()
+    }
+
+    // MARK: Toggles and feel
+
+    /// switches a toggle slot (an outfit, glasses) on or off, fading
+    public func setToggle(_ id: String, _ on: Bool) {
+        guard case .puppet(let p, _) = content else { return }
+        p.setToggles([(id, on)])
+        toggleState = p.toggleState
+    }
+
+    /// changes the character's feel settings while it plays (a change of turn, nod, fringe or hair rest measures its
+    /// keyforms again)
+    public func setTuning(_ t: Tuning) {
+        guard case .puppet(let p, _) = content else { return }
+        p.setTuning(t)
+        tuning = p.tuning
+        composer.blinkRate = t.blink
+        composer.mouthGain = t.mouth
+        composer.bodyRollShare = (model(of: p)?.rig.body.roll ?? 0) * t.turn
+        composer.actions.bodyYawShare = (model(of: p)?.rig.body.yaw ?? 0) * t.turn
+    }
+    private func model(of p: Puppet) -> ModelDef? { p.model }
 
     // MARK: Control
 
@@ -192,7 +257,16 @@ public final class CharacterStage: ObservableObject {
         let id = id == currentExpression ? nil : id
         if composer.setExpression(id) || id == nil { currentExpression = id }
     }
-    public func act(_ a: ActionID) { composer.actions.play(a) }
+    public func act(_ a: ActionID, strength: Double = 1) { composer.actions.play(a, strength: strength) }
+
+    /// a finger down / moving / up on the view (u, v shares from its top-left): a LivLiv character's cheek takes it
+    /// (pressed, pulled, let go), shown with its touch reaction; `true` when it was taken (the view then keeps the
+    /// gesture from its other uses)
+    @discardableResult public func touch(_ phase: Puppet.TouchPhase, u: Double, v: Double, viewSize: CGSize) -> Bool {
+        guard case .puppet(let p, _) = content else { return false }
+        let m = p.viewToModel(u * Double(viewSize.width), v * Double(viewSize.height), viewWidth: Double(viewSize.width), viewHeight: Double(viewSize.height))
+        return p.touch(phase, m.0, m.1)
+    }
 
     /// a pointer over the view: u, v shares from its top-left
     public func pointer(u: Double, v: Double, on: Bool) {
@@ -232,8 +306,14 @@ public final class CharacterStage: ObservableObject {
             p.params = pose.params
             p.expr = pose.expr
             p.view = (view.x, view.y, view.zoom)
-            p.move = pose.move
+            // a full-body character keeps its feet on the ground: the puppet turns the moves into a sway, a crouch, a dip
+            p.setMove(x: pose.move.x, s: pose.move.s, talkHop: pose.talk, actY: pose.actY, camY: pose.camY, actS: pose.actScale)
+            p.smileChosen = composer.currentExpression == "smile"
+            p.away = composer.actions.awayW
+            p.effectsEnabled = performance.effectsAllowed
             p.update(dt)
+            let ts = p.toggleState
+            if ts != toggleState { toggleState = ts }
         case .vrm(let rig, _):
             rig.update(params: pose.params, expr: pose.expr, dt: dt)
         default: break

@@ -70,3 +70,33 @@ public func parseJSON(_ data: Data) throws -> Any {
         throw LivLivError(.notAModel, "LivLiv: this is not JSON (\(error.localizedDescription))")
     }
 }
+
+/// JSON kept as it is for a reader further on (rig.parts): Sendable, read the same way as above
+public indirect enum JSONValue: Sendable {
+    case null, bool(Bool), number(Double), string(String), array([JSONValue]), object([String: JSONValue])
+
+    public init(_ v: Any?) {
+        guard let v, !(v is NSNull) else { self = .null; return }
+        if let b = jbool(v) { self = .bool(b); return }
+        if let d = jnum(v) { self = .number(d); return }
+        if let s = v as? String { self = .string(s); return }
+        if let a = v as? [Any] { self = .array(a.map { JSONValue($0) }); return }
+        if let o = v as? JObj { self = .object(o.mapValues { JSONValue($0) }); return }
+        self = .null
+    }
+    public var number: Double? { if case let .number(d) = self { return d }; return nil }
+    public var string: String? { if case let .string(s) = self { return s }; return nil }
+    public var bool: Bool? { if case let .bool(b) = self { return b }; return nil }
+    public var array: [JSONValue]? { if case let .array(a) = self { return a }; return nil }
+    public var object: [String: JSONValue]? { if case let .object(o) = self { return o }; return nil }
+    public var isNull: Bool { if case .null = self { return true }; return false }
+    public subscript(_ k: String) -> JSONValue { object?[k] ?? .null }
+    public subscript(_ i: Int) -> JSONValue { guard let a = array, i >= 0, i < a.count else { return .null }; return a[i] }
+    /// a list of numbers, nil if it is not one
+    public var numbers: [Double]? {
+        guard let a = array else { return nil }
+        var out: [Double] = []
+        for x in a { guard let d = x.number else { return nil }; out.append(d) }
+        return out
+    }
+}

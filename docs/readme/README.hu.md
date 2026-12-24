@@ -19,11 +19,13 @@ A `LivLivCore` Debugban is `-O` beállítással fordul, mert a rig képkockánk�
 
 ## Funkciók
 
-- **Karakterek**: 21 mellékelt karakter
+- **Karakterek**: 23 mellékelt karakter (LivLiv Player 0.7.4)
 - **Importálás**: válasszon egy mappát vagy fájlt, amelyet az app Documents mappájába tett. Az app először ellenőrzi, hogy meg tudja-e nyitni, majd betölti. Ha nem, egy figyelmeztetés mutatja az okot egy kijelölhető és másolható szövegnézetben.
+- **Átalakítás**: a rétegzett `.psd`, a `.k2d`, illetve a részképeket tartalmazó mappa vagy ZIP egyszer `.livliv` fájllá alakul a Dokumentumokban, majd megnyílik.
 - Documents mappa: iPhone-on, iPaden és Vision Prón a Fájlok › iPhone-omon › livlivIOSPlayer helyen; Macen a(z) Importálás „Documents mappa megnyitása a Finderben” pontjával. A „Választás más helyről…” máshol lévő mappát vagy fájlt nyit meg.
 - Arckifejezések, mozdulatok és szundítás. A karakter követi a mutatót, a lengő részek koppintásra rugóznak, és csippentéssel nagyítani lehet.
 - **Szájszinkron** a mikrofonról vagy hangfájlból, és **arckövetés** TrueDepth-kamerás iPhone-on vagy iPaden
+- **Teljesítmény**: Képkockasebesség (Automatikus, Akkukímélő, Normál, Folyamatos). Az Automatikus csökkenti alacsony fogyasztású módban vagy ha az eszköz felmelegszik, forró eszköznél pedig kikapcsolja az effekteket.
 - **Beállítások**: mozgás, felbontás, arckövetés, valamint Nyílt forráskódú licencek › „Licencek és védjegyek”
 
 ## Támogatott formátumok
@@ -31,6 +33,7 @@ A `LivLivCore` Debugban is `-O` beállítással fordul, mert a rig képkockánk�
 - LivLiv-modellmappa (`model.json` + `textures/`), `.livliv` / `.zip`
 - `.vrm` / `.glb` (VRM 0.x / 1.0), a Blenderhez készült VRM Add-onnal exportált fájlokat is beleértve
 - PNGTuber-mappa: `closed.png`, `open.png` (opcionális: `blink.png`, `blink-open.png`, `name.txt`)
+- Importáláskor átalakítva: `.psd`, `.k2d`, `.mbtk`, `rig.json`, `rig_manifest.json`, `rig_config.json`, `project.json`, `model.js`, PNG
 
 A le nem játszható fájlt (háló nélküli VRM, Draco / Meshopt / KTX2 tömörítés, túl nagy képek) az app az ok megadásával elutasítja.
 
@@ -54,7 +57,8 @@ Config/                        Info.plist, macOS sandbox entitlements
 Packages/LivLivKit/            Swift package
   Sources/LivLivCore/          pure Swift: formats, rig, motion, lip sync, glTF/VRM
   Sources/LivLivKit/           Metal, RealityKit, audio, ARKit, SwiftUI views
-  Sources/LivLivSamples/       21 bundled characters (own license)
+  Sources/LivLivCore/Import/   importer: layered PSD, .k2d and part packages to LivLiv
+  Sources/LivLivSamples/       23 bundled characters (own license)
   Tests/LivLivCoreTests/       core tests (swift test)
 docs/readme/                   translations of this README
 ```
@@ -71,6 +75,7 @@ docs/readme/                   translations of this README
 | `png.ts` | `LivLivKit/CharacterStage.swift` |
 | `vrm.ts` (three.js, three-vrm) | `VRM/GLTF.swift`, `VRMModel.swift`, `VRMRig.swift`, `LivLivKit/VRMStageView.swift` |
 | `mark.ts`, `runtime/brand.ts` | `LivLivKit/Watermark.swift` |
+| `import.ts`, `import/*` | `LivLivCore/Import/*`, `LivLivKit/ImportCodec.swift`, `LivLivKit/CharacterImporter.swift` |
 
 ## Tesztek
 
@@ -79,7 +84,7 @@ cd Packages/LivLivKit
 swift test
 ```
 
-Linuxon ellenőrizve: a 21 mellékelt karakter beolvasása és mindegyikből 240 képkocka (arckifejezések, mozdulatok, száj, írisz-stencil), keyformok, a láncok rugózása, ZIP, a szájszinkron elemzése, VRM 0.x / 1.0 beolvasása és elutasítása, skinning, morphok és spring bone-ok, valamint amit a Blenderhez készült VRM Add-on ír (megnevezett, de nem használt tömörítés, `KHR_texture_transform`, samplerek).
+Linuxon ellenőrizve: a 23 mellékelt karakter beolvasása és mindegyikből 240 képkocka (arckifejezések, mozdulatok, száj, írisz-stencil), keyformok, a láncok rugózása, ZIP, a szájszinkron elemzése, VRM 0.x / 1.0 beolvasása és elutasítása, skinning, morphok és spring bone-ok, valamint amit a Blenderhez készült VRM Add-on ír (megnevezett, de nem használt tömörítés, `KHR_texture_transform`, samplerek). Az importálót az eredeti importáló saját tesztbemenetein ellenőriztük: az átalakított `model.json` és a képek egyeznek.
 
 ## Ismert eltérések és korlátok
 
@@ -87,9 +92,10 @@ Linuxon ellenőrizve: a 21 mellékelt karakter beolvasása és mindegyikből 240
 - A **VRM** skinningje és morphjai a CPU-n számolódnak, és képkockánként egy LowLevelMeshbe íródnak. Nagyon sok csúcsú modellekhez Release-fordítást ajánlunk.
 - Az **arckövetés** ARKitet (TrueDepth) használ, így Macen és Vision Prón nem érhető el. Ajakpontok hiányában a száj nyitását csak a `jawOpen` adja.
 - **visionOS**: a VRM nagyjából 0,36 m magas az ablakban.
+- **Importálás**: csak fájlokat és mappákat olvas, URL-eket nem.
 
 ## Licenc
 
 - Kód: Apache License 2.0, akárcsak a LivLiv Playernél (`livlivIOSPlayer/Resources/Legal/`).
-- Mellékelt karakterek: az Apache-licenc rájuk **nem** vonatkozik. Csak nem kereskedelmi használat, az alkotó feltüntetésével. A Kujira és a Kujira Q CC BY-NC-SA 4.0 alatt áll, a Penhez pedig semmilyen jog nem jár. Terjesztés előtt olvassa el az appban a(z) „Licencek és védjegyek” dokumentumot.
+- Mellékelt karakterek: az Apache-licenc rájuk **nem** vonatkozik. LivLiv Featured Characters License 1.1: forrásmegjelöléssel ingyenes, magánszemélyként üzletileg is, cégként nem. A Kujira és a Kujira Q CC BY-NC-SA 4.0 alatt áll, a Penhez pedig semmilyen jog nem jár. Terjesztés előtt olvassa el az appban a(z) „Licencek és védjegyek” dokumentumot.
 - A LivLiv név és logó egyik licencnek sem része.

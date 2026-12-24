@@ -19,11 +19,13 @@
 
 ## Δυνατότητες
 
-- **Χαρακτήρες**: 21 ενσωματωμένοι χαρακτήρες
+- **Χαρακτήρες**: 23 ενσωματωμένοι χαρακτήρες (LivLiv Player 0.7.4)
 - **Εισαγωγή**: επιλέξτε έναν φάκελο ή ένα αρχείο που βάλατε στον φάκελο Documents της εφαρμογής. Η εφαρμογή ελέγχει πρώτα ότι μπορεί να το ανοίξει και μετά το φορτώνει. Αν δεν μπορεί, μια ειδοποίηση δείχνει την αιτία σε προβολή κειμένου που μπορείτε να επιλέξετε και να αντιγράψετε.
+- **Μετατροπή**: ένα `.psd` με επίπεδα, ένα `.k2d` ή ένας φάκελος ή ZIP με εικόνες τμημάτων μετατρέπεται μία φορά σε `.livliv` στα Έγγραφα και μετά ανοίγει.
 - Φάκελος Documents: σε iPhone, iPad και Vision Pro, «Αρχεία» › «Στο iPhone μου» › livlivIOSPlayer· σε Mac, «Άνοιγμα φακέλου Documents στο Finder» στην «Εισαγωγή». Η «Επιλογή από άλλη τοποθεσία…» ανοίγει φάκελο ή αρχείο από άλλο σημείο.
 - Εκφράσεις, ενέργειες και υπνάκος. Ο χαρακτήρας ακολουθεί τον δείκτη, τα μέρη που αιωρούνται αναπηδούν όταν τα αγγίζετε και μπορείτε να κάνετε ζουμ με τσίμπημα.
 - **Συγχρονισμός χειλιών** από το μικρόφωνο ή από αρχείο ήχου και **παρακολούθηση προσώπου** σε iPhone ή iPad με TrueDepth
+- **Επιδόσεις**: Ρυθμός καρέ (Αυτόματο, Εξοικονόμηση μπαταρίας, Κανονικό, Ομαλό). Η Αυτόματη τον μειώνει στη λειτουργία χαμηλής ισχύος ή όταν η συσκευή ζεσταθεί, και απενεργοποιεί τα εφέ όταν είναι καυτή.
 - **Ρυθμίσεις**: κίνηση, ανάλυση, παρακολούθηση προσώπου και Άδειες ανοιχτού κώδικα › «Άδειες και εμπορικά σήματα»
 
 ## Υποστηριζόμενες μορφές
@@ -31,6 +33,7 @@
 - Φάκελος μοντέλου LivLiv (`model.json` + `textures/`), `.livliv` / `.zip`
 - `.vrm` / `.glb` (VRM 0.x / 1.0), μαζί με αρχεία που εξήχθησαν με το VRM Add-on για Blender
 - Φάκελος PNGTuber: `closed.png`, `open.png` (προαιρετικά: `blink.png`, `blink-open.png`, `name.txt`)
+- Μετατρέπονται κατά την εισαγωγή: `.psd`, `.k2d`, `.mbtk`, `rig.json`, `rig_manifest.json`, `rig_config.json`, `project.json`, `model.js`, PNG
 
 Ένα αρχείο που δεν μπορεί να αναπαραχθεί (VRM χωρίς πλέγμα, συμπίεση Draco / Meshopt / KTX2, πολύ μεγάλες εικόνες) απορρίπτεται με την αιτία.
 
@@ -54,7 +57,8 @@ Config/                        Info.plist, macOS sandbox entitlements
 Packages/LivLivKit/            Swift package
   Sources/LivLivCore/          pure Swift: formats, rig, motion, lip sync, glTF/VRM
   Sources/LivLivKit/           Metal, RealityKit, audio, ARKit, SwiftUI views
-  Sources/LivLivSamples/       21 bundled characters (own license)
+  Sources/LivLivCore/Import/   importer: layered PSD, .k2d and part packages to LivLiv
+  Sources/LivLivSamples/       23 bundled characters (own license)
   Tests/LivLivCoreTests/       core tests (swift test)
 docs/readme/                   translations of this README
 ```
@@ -71,6 +75,7 @@ docs/readme/                   translations of this README
 | `png.ts` | `LivLivKit/CharacterStage.swift` |
 | `vrm.ts` (three.js, three-vrm) | `VRM/GLTF.swift`, `VRMModel.swift`, `VRMRig.swift`, `LivLivKit/VRMStageView.swift` |
 | `mark.ts`, `runtime/brand.ts` | `LivLivKit/Watermark.swift` |
+| `import.ts`, `import/*` | `LivLivCore/Import/*`, `LivLivKit/ImportCodec.swift`, `LivLivKit/CharacterImporter.swift` |
 
 ## Δοκιμές
 
@@ -79,7 +84,7 @@ cd Packages/LivLivKit
 swift test
 ```
 
-Ελέγχθηκε σε Linux: ανάγνωση των 21 ενσωματωμένων χαρακτήρων και 240 καρέ του καθενός (εκφράσεις, ενέργειες, στόμα, στένσιλ ίριδας), keyforms, αναπήδηση αλυσίδων, ZIP, ανάλυση για συγχρονισμό χειλιών, ανάγνωση και απόρριψη VRM 0.x / 1.0, skinning, morphs και spring bones, καθώς και όσα γράφει το VRM Add-on για Blender (συμπίεση που αναφέρεται αλλά δεν χρησιμοποιείται, `KHR_texture_transform`, samplers).
+Ελέγχθηκε σε Linux: ανάγνωση των 23 ενσωματωμένων χαρακτήρων και 240 καρέ του καθενός (εκφράσεις, ενέργειες, στόμα, στένσιλ ίριδας), keyforms, αναπήδηση αλυσίδων, ZIP, ανάλυση για συγχρονισμό χειλιών, ανάγνωση και απόρριψη VRM 0.x / 1.0, skinning, morphs και spring bones, καθώς και όσα γράφει το VRM Add-on για Blender (συμπίεση που αναφέρεται αλλά δεν χρησιμοποιείται, `KHR_texture_transform`, samplers). Η εισαγωγή ελέγχθηκε με τις δοκιμαστικές εισόδους της αρχικής εισαγωγής: το `model.json` και οι εικόνες που προκύπτουν ταυτίζονται.
 
 ## Γνωστές διαφορές και όρια
 
@@ -87,9 +92,10 @@ swift test
 - Στα **VRM**, το skinning και τα morphs υπολογίζονται στη CPU και γράφονται σε LowLevelMesh σε κάθε καρέ. Για μοντέλα με πάρα πολλές κορυφές χρησιμοποιήστε δόμηση Release.
 - Η **παρακολούθηση προσώπου** χρησιμοποιεί ARKit (TrueDepth), άρα δεν είναι διαθέσιμη σε Mac και Vision Pro. Χωρίς σημεία των χειλιών, το άνοιγμα του στόματος προκύπτει μόνο από το `jawOpen`.
 - **visionOS**: ένα VRM έχει ύψος περίπου 0,36 m στο παράθυρο.
+- **Εισαγωγή**: διαβάζει μόνο αρχεία και φακέλους, όχι URL.
 
 ## Άδεια
 
 - Κώδικας: Apache License 2.0, όπως το LivLiv Player (`livlivIOSPlayer/Resources/Legal/`).
-- Ενσωματωμένοι χαρακτήρες: η άδεια Apache **δεν** ισχύει. Μόνο μη εμπορική χρήση, με αναφορά δημιουργού. Τα Kujira και Kujira Q είναι CC BY-NC-SA 4.0 και για το Pen δεν παραχωρείται κανένα δικαίωμα. Διαβάστε το «Άδειες και εμπορικά σήματα» στην εφαρμογή πριν από τη διανομή.
+- Ενσωματωμένοι χαρακτήρες: η άδεια Apache **δεν** ισχύει. LivLiv Featured Characters License 1.1: δωρεάν με αναφορά, εμπορική χρήση και ως ιδιώτης, όχι ως εταιρεία. Τα Kujira και Kujira Q είναι CC BY-NC-SA 4.0 και για το Pen δεν παραχωρείται κανένα δικαίωμα. Διαβάστε το «Άδειες και εμπορικά σήματα» στην εφαρμογή πριν από τη διανομή.
 - Το όνομα και το λογότυπο LivLiv δεν καλύπτονται από καμία άδεια.

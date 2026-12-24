@@ -59,7 +59,7 @@ extension LivLivCoreTests {
             for _ in 0..<160 {
                 var P = Params()
                 for (k, v) in a.update(1.0 / 60) { P[k] += v }
-                p.params = P; p.move = (0, a.y, a.s); sMax = max(sMax, a.s); shy = max(shy, a.expr["shy"] ?? 0)
+                p.params = P; p.setMove(x: 0, s: a.s, talkHop: 0, actY: a.y, camY: 0, actS: a.s); sMax = max(sMax, a.s); shy = max(shy, a.expr["shy"] ?? 0)
                 p.update(1.0 / 60)
                 let f = p.frame(width: 1080, height: canvasH)
                 let body = p.layers.first { $0.def.id == "body" }!, face = p.layers.first { $0.def.id == "face" }!
@@ -83,6 +83,10 @@ extension LivLivCoreTests {
             case .tilt: XCTAssertGreaterThan(abs(faceDx), 20, "tilt: the head tilts"); XCTAssertLessThan(bodyMax, 3)
             case .hop: XCTAssertGreaterThan(sMax, 1.03, "hop: a half-body character springs toward the viewer"); XCTAssertGreaterThanOrEqual(yMin, -0.06)
             case .shy: XCTAssertGreaterThan(shy, 0.9, "shy: the shy face shows")
+            default:
+                // a keyed move moves the face, and never lifts a half-body picture's cut edge into view
+                XCTAssertGreaterThan(faceMax, 1.0, "\(id.rawValue): the face moves")
+                XCTAssertLessThanOrEqual(yMax, 0.002, "\(id.rawValue): the cut edge stays out of view")
             }
             print(String(format: "ACT %@: body %.1f px, face %.1f px (dx %.1f dy %.1f), picture moved %.3f..%.3f, scale up to %.3f, shy face %.2f", id.rawValue, bodyMax, faceMax, faceDx, faceDy, yMin, yMax, sMax, shy))
         }

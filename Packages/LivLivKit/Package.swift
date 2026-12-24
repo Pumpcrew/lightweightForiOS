@@ -4,7 +4,7 @@
 //    (Foundation only), so it builds and its tests run on any platform Swift runs on
 //  - LivLivKit: what draws and listens on Apple platforms: the Metal renderer, the RealityKit VRM view, image decoding,
 //    the microphone, audio clips, ARKit face tracking, and SwiftUI views
-//  - LivLivSamples: the 21 featured characters (their own licence: Characters/LICENSE.md, Characters/CREDITS.md)
+//  - LivLivSamples: the 23 featured characters (their own licence: Characters/LICENSE.md, Characters/CREDITS.md)
 import PackageDescription
 
 let package = Package(

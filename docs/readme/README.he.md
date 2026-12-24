@@ -21,11 +21,13 @@
 
 ## תכונות
 
-- **דמויות**: ‏21 דמויות מצורפות
+- **דמויות**: ‏23 דמויות מצורפות (LivLiv Player 0.7.4)
 - **ייבוא**: בחר/י תיקייה או קובץ ששמת בתיקייה Documents של היישום. היישום בודק קודם שהוא יכול לפתוח אותם ואז טוען. אם לא, התראה מציגה את הסיבה בתצוגת טקסט שאפשר לבחור ולהעתיק.
+- **המרה**: קובץ `.psd` עם שכבות, `.k2d` או תיקייה או ZIP של תמונות חלקים מומרים פעם אחת ל‑`.livliv` ב״מסמכים״ ואז נפתחים.
 - התיקייה Documents: ב‑iPhone, ‏iPad ו‑Vision Pro – ״קבצים״ › ״ב‑iPhone שלי״ › livlivIOSPlayer; ב‑Mac – ״פתח את Documents ב‑Finder״ תחת ״ייבוא״. ״בחר ממיקום אחר…״ פותח תיקייה או קובץ ממקום אחר.
 - הבעות, פעולות ונמנום. הדמות עוקבת אחרי המצביע, חלקים מתנדנדים קופצים בהקשה, ואפשר לצבוט כדי להגדיל.
 - **סנכרון שפתיים** מהמיקרופון או מקובץ שמע, ו**מעקב פנים** ב‑iPhone או iPad עם TrueDepth
+- **ביצועים**: קצב פריימים (אוטומטי, חיסכון בסוללה, רגיל, חלק). מצב אוטומטי מוריד אותו במצב חיסכון בסוללה או כשהמכשיר מתחמם, ומכבה אפקטים כשהוא חם.
 - **הגדרות**: תנועה, רזולוציה, מעקב פנים ו‑רישיונות קוד פתוח › ״רישיונות וסימנים מסחריים״
 
 ## פורמטים נתמכים
@@ -33,6 +35,7 @@
 - תיקיית מודל LivLiv ‏(`model.json` + `textures/`), ‏`.livliv` / `.zip`
 - ‏`.vrm` / `.glb` ‏(VRM 0.x / 1.0), כולל קבצים שיוצאו באמצעות VRM Add-on ל‑Blender
 - תיקיית PNGTuber: ‏`closed.png`, ‏`open.png` (אופציונלי: `blink.png`, ‏`blink-open.png`, ‏`name.txt`)
+- מומרים בייבוא: `.psd`, `.k2d`, `.mbtk`, `rig.json`, `rig_manifest.json`, `rig_config.json`, `project.json`, `model.js`, PNG
 
 קובץ שאי אפשר לנגן (VRM בלי רשת, דחיסת Draco / Meshopt / KTX2, תמונות גדולות מדי) נדחה עם הסיבה.
 
@@ -56,7 +59,8 @@ Config/                        Info.plist, macOS sandbox entitlements
 Packages/LivLivKit/            Swift package
   Sources/LivLivCore/          pure Swift: formats, rig, motion, lip sync, glTF/VRM
   Sources/LivLivKit/           Metal, RealityKit, audio, ARKit, SwiftUI views
-  Sources/LivLivSamples/       21 bundled characters (own license)
+  Sources/LivLivCore/Import/   importer: layered PSD, .k2d and part packages to LivLiv
+  Sources/LivLivSamples/       23 bundled characters (own license)
   Tests/LivLivCoreTests/       core tests (swift test)
 docs/readme/                   translations of this README
 ```
@@ -73,6 +77,7 @@ docs/readme/                   translations of this README
 | `png.ts` | `LivLivKit/CharacterStage.swift` |
 | `vrm.ts` (three.js, three-vrm) | `VRM/GLTF.swift`, `VRMModel.swift`, `VRMRig.swift`, `LivLivKit/VRMStageView.swift` |
 | `mark.ts`, `runtime/brand.ts` | `LivLivKit/Watermark.swift` |
+| `import.ts`, `import/*` | `LivLivCore/Import/*`, `LivLivKit/ImportCodec.swift`, `LivLivKit/CharacterImporter.swift` |
 
 ## בדיקות
 
@@ -81,7 +86,7 @@ cd Packages/LivLivKit
 swift test
 ```
 
-נבדק ב‑Linux: קריאת 21 הדמויות המצורפות ו‑240 פריימים מכל אחת (הבעות, פעולות, פה, סטנסיל קשתית), ‏keyforms, קפיצת שרשראות, ‏ZIP, ניתוח לסנכרון שפתיים, קריאה ודחייה של VRM 0.x / 1.0, ‏skinning, ‏morphs ו‑spring bones, וגם מה ש‑VRM Add-on ל‑Blender כותב (דחיסה שמוזכרת אך אינה בשימוש, ‏`KHR_texture_transform`, ‏samplers).
+נבדק ב‑Linux: קריאת 23 הדמויות המצורפות ו‑240 פריימים מכל אחת (הבעות, פעולות, פה, סטנסיל קשתית), ‏keyforms, קפיצת שרשראות, ‏ZIP, ניתוח לסנכרון שפתיים, קריאה ודחייה של VRM 0.x / 1.0, ‏skinning, ‏morphs ו‑spring bones, וגם מה ש‑VRM Add-on ל‑Blender כותב (דחיסה שמוזכרת אך אינה בשימוש, ‏`KHR_texture_transform`, ‏samplers). המייבא נבדק מול קלטי הבדיקה של המייבא המקורי: ה‑`model.json` והתמונות שמתקבלים זהים.
 
 ## הבדלים ומגבלות ידועים
 
@@ -89,11 +94,12 @@ swift test
 - ב‑**VRM**, ה‑skinning וה‑morphs מחושבים במעבד ונכתבים ל‑LowLevelMesh בכל פריים. למודלים עם הרבה מאוד קודקודים מומלצת בניית Release.
 - **מעקב פנים** משתמש ב‑ARKit ‏(TrueDepth), ולכן אינו זמין ב‑Mac וב‑Vision Pro. בהיעדר נקודות שפתיים, פתיחת הפה נקבעת רק מ‑`jawOpen`.
 - ‏**visionOS**: גובהו של VRM בחלון הוא כ‑0.36 m.
+- **ייבוא**: קורא רק קבצים ותיקיות, לא כתובות URL.
 
 ## רישיון
 
 - קוד: Apache License 2.0, כמו ב‑LivLiv Player ‏(`livlivIOSPlayer/Resources/Legal/`).
-- דמויות מצורפות: רישיון Apache **אינו** חל עליהן. לשימוש לא מסחרי בלבד, עם ייחוס. ‏Kujira ו‑Kujira Q הן CC BY-NC-SA 4.0, ול‑Pen לא ניתנות זכויות כלל. קרא/י את ״רישיונות וסימנים מסחריים״ ביישום לפני הפצה.
+- דמויות מצורפות: רישיון Apache **אינו** חל עליהן. LivLiv Featured Characters License 1.1: חינם עם קרדיט, שימוש מסחרי מותר גם ליחידים, לא לחברות. ‏Kujira ו‑Kujira Q הן CC BY-NC-SA 4.0, ול‑Pen לא ניתנות זכויות כלל. קרא/י את ״רישיונות וסימנים מסחריים״ ביישום לפני הפצה.
 - השם והלוגו LivLiv אינם מכוסים בשום רישיון.
 
 </div>

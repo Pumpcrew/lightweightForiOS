@@ -1,6 +1,7 @@
-// The 21 featured characters of LivLiv Player, as its repository ships them (characters/). They are NOT covered by the
-// Apache License: free for personal, non-commercial use with credit ("Characters: LivLiv (livliv.ai)"); Kujira, Kujira Q
-// and Pen adapt other people's characters under their own terms. See Characters/LICENSE.md and Characters/CREDITS.md.
+// The 23 featured characters of LivLiv Player 0.7.4, as its repository ships them (characters/). They are NOT covered by
+// the Apache License but by the LivLiv Featured Characters License 1.1: free to use with credit ("Characters: LivLiv
+// (livliv.ai)"), commercially too as an individual, not as a company; Kujira, Kujira Q and Pen adapt other people's
+// characters under their own terms. See Characters/LICENSE.md and Characters/CREDITS.md.
 import Foundation
 
 public struct FeaturedCharacter: Identifiable, Hashable, Sendable {

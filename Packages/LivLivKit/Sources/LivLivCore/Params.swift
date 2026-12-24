@@ -110,3 +110,200 @@ public struct SplitMix: RandomNumberGenerator {
     }
     public mutating func unit() -> Double { Double(next() >> 11) / Double(1 << 53) }
 }
+
+// MARK: - Expression patches, the smile's eyes, blinks (params.ts)
+
+/// how opaque a 2D expression patch is drawn at its weight: hidden up to 0.3, whole from 0.7
+@inline(__always) public func patchAlpha(_ w: Double) -> Double { smooth(0.3, 0.7, w) }
+
+/// The smile patch's own eyes switch around each eye instead of fading where a smile stays between hidden and whole
+/// (0.7.4): once the smile shown passes `on` they come in, once it drops to `off` they go, each in `fade` s
+public enum SmileEyes {
+    public static let on = 0.52, off = 0.48, fade = 0.06, margin = 0.08, soft = 1.3
+}
+
+/// the smile eyes' switch, a frame on: how far they are in (0..1) and whether they are going in, at the smile shown `w`
+public func stepSmileEyes(_ e: Double, _ on: Bool, _ w: Double, _ dt: Double) -> (Double, Bool) {
+    let now = w >= SmileEyes.on ? true : w <= SmileEyes.off ? false : on
+    let k = max(0, dt) / SmileEyes.fade
+    return (now ? min(1, e + k) : max(0, e - k), now)
+}
+
+/// how opaque the smile patch's eyes are drawn this frame, from `prev` last frame (params.ts smileEyesShown)
+public func smileEyesShown(_ prev: Double, _ e: Double, _ w: Double, _ goal: Double, _ dt: Double, _ before: Double? = nil) -> Double {
+    let a = patchAlpha(w)
+    let want = goal >= 0.7 ? max(a, prev) : goal <= 0.3 ? min(a, prev) : smooth(0, 1, e)
+    let k = (1.5 * max(0, dt)) / SmileEyes.fade + abs(a - patchAlpha(before ?? w))
+    return min(prev + k, max(prev - k, want))
+}
+
+/// the smile patch's eyes' opacity, held to the rest of the patch where that is hidden or whole
+@inline(__always) public func smileEyesAlpha(_ e: Double, _ a: Double) -> Double { a >= 1 ? 1 : a <= 0 ? 0 : e }
+
+/// the open eye's opacity at eye-open `open`: with the blink hand-over whole until a thin slit, without it a slow fade
+@inline(__always) public func eyeFade(_ open: Double, _ handover: Bool) -> Double { handover ? smooth(0.03, 0.06, open) : smooth(0.02, 0.2, open) }
+
+/// how long a blink holds the eyes shut with the hand-over (s)
+public let blinkHold = 0.035
+/// a blink's eye-open value `t` s after it began: shut in 75 ms, held shut for `hold` s, open again in 120 ms
+public func blinkOpen(_ t: Double, hold: Double = 0) -> Double {
+    let b = t / 0.075, h = hold / 0.075
+    return max(0, min(1, b < 1 ? 1 - b : b < 1 + h ? 0 : b < 2.6 + h ? (b - 1 - h) / 1.6 : 1))
+}
+/// profile.eyelids "open_shut": each eye drawn shut below this openness, else wide open
+public let openShutBelow = 0.3
+/// whether a blink that began `t` s ago is over
+@inline(__always) public func blinkOver(_ t: Double, hold: Double = 0) -> Bool { t / 0.075 >= 2.6 + hold / 0.075 }
+
+// MARK: - Feel settings (params.ts Tuning)
+
+/// user-facing "feel" settings; 1 = default. The effects (lashBounce ... eyeShine) are off unless set
+public struct Tuning: Sendable, Equatable {
+    public var turn = 1.0, nod = 1.0, hair = 1.0, blink = 1.0, expr = 1.0, mouth = 1.0, breath = 1.0
+    public var hairFront: Double?, hairBack: Double?
+    public var gaze = 1.0
+    public var fringe: Double?
+    public var hairSway: Double?, hairRest: Double?
+    public var parts: Double?, partsEar: Double?, partsCheek: Double?, partsMass: Double?
+    public var lashBounce: Double?, shading: Double?, bangsShadow: Double?, relief: Double?, fullBodyWave: Double?
+    public var hairWave: Double?, talkCoupling: Double?, eyeJelly: Double?, eyeShine: Double?
+    public init() {}
+
+    /// every feel setting's name this player knows
+    public static let keys: [String] = ["turn", "nod", "hair", "hairFront", "hairBack", "hairSway", "hairRest", "blink", "expr", "mouth",
+                                        "breath", "gaze", "fringe", "parts", "partsEar", "partsCheek", "partsMass", "lashBounce", "shading",
+                                        "bangsShadow", "relief", "fullBodyWave", "hairWave", "talkCoupling", "eyeJelly", "eyeShine"]
+    /// the effects, each off unless set (the feel sheet lists them apart)
+    public static let effectKeys: [String] = ["lashBounce", "shading", "bangsShadow", "relief", "fullBodyWave", "hairWave", "talkCoupling", "eyeJelly", "eyeShine"]
+
+    public subscript(_ k: String) -> Double? {
+        get {
+            switch k {
+            case "turn": return turn
+            case "nod": return nod
+            case "hair": return hair
+            case "blink": return blink
+            case "expr": return expr
+            case "mouth": return mouth
+            case "breath": return breath
+            case "gaze": return gaze
+            case "hairFront": return hairFront
+            case "hairBack": return hairBack
+            case "fringe": return fringe
+            case "hairSway": return hairSway
+            case "hairRest": return hairRest
+            case "parts": return parts
+            case "partsEar": return partsEar
+            case "partsCheek": return partsCheek
+            case "partsMass": return partsMass
+            case "lashBounce": return lashBounce
+            case "shading": return shading
+            case "bangsShadow": return bangsShadow
+            case "relief": return relief
+            case "fullBodyWave": return fullBodyWave
+            case "hairWave": return hairWave
+            case "talkCoupling": return talkCoupling
+            case "eyeJelly": return eyeJelly
+            case "eyeShine": return eyeShine
+            default: return nil
+            }
+        }
+        set {
+            switch k {
+            case "turn": turn = newValue ?? 1
+            case "nod": nod = newValue ?? 1
+            case "hair": hair = newValue ?? 1
+            case "blink": blink = newValue ?? 1
+            case "expr": expr = newValue ?? 1
+            case "mouth": mouth = newValue ?? 1
+            case "breath": breath = newValue ?? 1
+            case "gaze": gaze = newValue ?? 1
+            case "hairFront": hairFront = newValue
+            case "hairBack": hairBack = newValue
+            case "fringe": fringe = newValue
+            case "hairSway": hairSway = newValue
+            case "hairRest": hairRest = newValue
+            case "parts": parts = newValue
+            case "partsEar": partsEar = newValue
+            case "partsCheek": partsCheek = newValue
+            case "partsMass": partsMass = newValue
+            case "lashBounce": lashBounce = newValue
+            case "shading": shading = newValue
+            case "bangsShadow": bangsShadow = newValue
+            case "relief": relief = newValue
+            case "fullBodyWave": fullBodyWave = newValue
+            case "hairWave": hairWave = newValue
+            case "talkCoupling": talkCoupling = newValue
+            case "eyeJelly": eyeJelly = newValue
+            case "eyeShine": eyeShine = newValue
+            default: break
+            }
+        }
+    }
+
+    /// a model's own feel settings as this player plays them: only the keys it knows and finite values from 0 up
+    public static func own(_ raw: [String: Double]?) -> Tuning {
+        var t = Tuning()
+        guard let raw else { return t }
+        for k in keys { if let v = raw[k], v.isFinite, v >= 0 { t[k] = v } }
+        return t
+    }
+    /// the settings that are set, by name (a recorded pose, the settings sheet)
+    public var values: [String: Double] {
+        var out: [String: Double] = [:]
+        for k in Tuning.keys { if let v = self[k] { out[k] = v } }
+        return out
+    }
+}
+
+// MARK: - Soft parts' strengths (parts-gain.ts)
+
+public let partsGainMax = 2.0
+/// tuning.parts as the player reads it: 0 (off) to partsGainMax, anything not a number from 0 up the default 1
+@inline(__always) public func partsGain(_ v: Double?) -> Double { if let v, v.isFinite, v >= 0 { return min(v, partsGainMax) }; return 1 }
+public struct PartsGains: Sendable, Equatable { public var ear: Double, cheek: Double, mass: Double }
+public func partsGains(_ t: Tuning) -> PartsGains {
+    let all = partsGain(t.parts)
+    func of(_ v: Double?) -> Double { min(partsGainMax, all * partsGain(v)) }
+    return PartsGains(ear: of(t.partsEar), cheek: of(t.partsCheek), mass: of(t.partsMass))
+}
+@inline(__always) public func partsOn(_ g: PartsGains) -> Bool { g.ear > 0 || g.cheek > 0 || g.mass > 0 }
+
+// MARK: - Keyframed tracks (keys.ts)
+
+/// a keyframed track [(seconds, value)]: cubic through the keys, flat at the first and last
+public typealias Track = [(Double, Double)]
+public func sampleTrack(_ k: Track, _ t: Double) -> Double {
+    if t <= k[0].0 { return k[0].1 }
+    let n = k.count - 1
+    if t >= k[n].0 { return k[n].1 }
+    var i = 0
+    while t > k[i + 1].0 { i += 1 }
+    func slope(_ j: Int) -> Double {
+        if j <= 0 || j >= n { return 0 }
+        let dv: Double = k[j + 1].1 - k[j - 1].1, dt: Double = k[j + 1].0 - k[j - 1].0
+        return dv / dt
+    }
+    let h: Double = k[i + 1].0 - k[i].0
+    let u: Double = (t - k[i].0) / h
+    let u2 = u * u, u3 = u2 * u
+    let h00: Double = 2 * u3 - 3 * u2 + 1, h10: Double = u3 - 2 * u2 + u, h01: Double = -2 * u3 + 3 * u2, h11: Double = u3 - u2
+    let a: Double = h00 * k[i].1 + h10 * slope(i) * h
+    let b: Double = h01 * k[i + 1].1 + h11 * slope(i + 1) * h
+    return a + b
+}
+
+// MARK: - Fringe and hair rest (model.ts)
+
+/// tuning.fringe's floor for the bangs' depth it can reach
+public let fringeMax = 0.3
+/// what tuning.fringe at `k` does to a layer of depth `d`: a factor on its depth, 1 at k = 1 exactly
+public func fringeScale(_ d: Double, _ k: Double?) -> Double {
+    let f = k.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil } ?? 1
+    if f == 1 || !(d > 0) { return 1 }
+    return min(max(d, fringeMax), d * f) / d
+}
+/// how far tuning.fringe can go on a character whose bangs have depth `d` (2 at most; 0 with no depth to scale)
+public func fringeTop(_ d: Double) -> Double { d > 0 ? min(2, max(d, fringeMax) / d) : 0 }
+/// long hair lying on the body: the share of the head's motion it gives up there (tuning.hairRest, 1 by default)
+public func hairRestOf(_ t: Tuning) -> Double { if let v = t.hairRest, v.isFinite, v >= 0 { return min(v, 1) }; return 1 }

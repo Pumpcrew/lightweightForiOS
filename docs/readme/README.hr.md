@@ -19,11 +19,13 @@ Ovaj projekt prenosi [LivLiv Player](https://github.com/livliv-dev/player), repr
 
 ## Značajke
 
-- **Likovi**: 21 priloženi lik
+- **Likovi**: 23 priloženi lik (LivLiv Player 0.7.4)
 - **Uvezi**: odaberite mapu ili datoteku koju ste stavili u mapu Documents aplikacije. Aplikacija najprije provjeri može li je otvoriti, a zatim je učita. Ako ne može, upozorenje prikazuje razlog u tekstnom prikazu koji možete označiti i kopirati.
+- **Pretvaranje**: slojeviti `.psd`, `.k2d` ili mapa ili ZIP sa slikama dijelova jednom se pretvara u `.livliv` u Dokumentima, a zatim otvara.
 - Mapa Documents: na iPhoneu, iPadu i Vision Pro u Datoteke › Na mom iPhoneu › livlivIOSPlayer; na Macu pomoću „Otvori mapu Documents u Finderu” u Uvezi. „Odaberi s druge lokacije…” otvara mapu ili datoteku s drugog mjesta.
 - Izrazi lica, radnje i drijemanje. Lik prati pokazivač, dijelovi koji se njišu odskaču na dodir, a štipanjem možete zumirati.
 - **Sinkronizacija usana** iz mikrofona ili zvučne datoteke te **praćenje lica** na iPhoneu ili iPadu s TrueDepthom
+- **Performanse**: Broj sličica (Automatski, Štednja baterije, Standardno, Glatko). Automatski ga snižava u načinu rada s niskom potrošnjom ili kad se uređaj zagrije, a kad je vruć, isključuje efekte.
 - **Postavke**: pokret, razlučivost, praćenje lica te Licence otvorenog koda › „Licence i zaštitni znakovi”
 
 ## Podržani formati
@@ -31,6 +33,7 @@ Ovaj projekt prenosi [LivLiv Player](https://github.com/livliv-dev/player), repr
 - Mapa LivLiv modela (`model.json` + `textures/`), `.livliv` / `.zip`
 - `.vrm` / `.glb` (VRM 0.x / 1.0), uključujući datoteke izvezene VRM Add-onom za Blender
 - PNGTuber mapa: `closed.png`, `open.png` (neobavezno: `blink.png`, `blink-open.png`, `name.txt`)
+- Pretvara se pri uvozu: `.psd`, `.k2d`, `.mbtk`, `rig.json`, `rig_manifest.json`, `rig_config.json`, `project.json`, `model.js`, PNG
 
 Datoteka koja se ne može reproducirati (VRM bez mreže, kompresija Draco / Meshopt / KTX2, prevelike slike) odbija se uz navedeni razlog.
 
@@ -54,7 +57,8 @@ Config/                        Info.plist, macOS sandbox entitlements
 Packages/LivLivKit/            Swift package
   Sources/LivLivCore/          pure Swift: formats, rig, motion, lip sync, glTF/VRM
   Sources/LivLivKit/           Metal, RealityKit, audio, ARKit, SwiftUI views
-  Sources/LivLivSamples/       21 bundled characters (own license)
+  Sources/LivLivCore/Import/   importer: layered PSD, .k2d and part packages to LivLiv
+  Sources/LivLivSamples/       23 bundled characters (own license)
   Tests/LivLivCoreTests/       core tests (swift test)
 docs/readme/                   translations of this README
 ```
@@ -71,6 +75,7 @@ docs/readme/                   translations of this README
 | `png.ts` | `LivLivKit/CharacterStage.swift` |
 | `vrm.ts` (three.js, three-vrm) | `VRM/GLTF.swift`, `VRMModel.swift`, `VRMRig.swift`, `LivLivKit/VRMStageView.swift` |
 | `mark.ts`, `runtime/brand.ts` | `LivLivKit/Watermark.swift` |
+| `import.ts`, `import/*` | `LivLivCore/Import/*`, `LivLivKit/ImportCodec.swift`, `LivLivKit/CharacterImporter.swift` |
 
 ## Testovi
 
@@ -79,7 +84,7 @@ cd Packages/LivLivKit
 swift test
 ```
 
-Provjereno na Linuxu: čitanje 21 priloženog lika i po 240 kadrova svakog (izrazi, radnje, usta, šablona šarenice), keyformovi, odskakanje lanaca, ZIP, analiza za sinkronizaciju usana, čitanje i odbijanje VRM 0.x / 1.0, skinning, morphovi i spring bones te ono što zapisuje VRM Add-on za Blender (kompresija navedena, ali ne korištena, `KHR_texture_transform`, uzorkivači).
+Provjereno na Linuxu: čitanje 23 priloženog lika i po 240 kadrova svakog (izrazi, radnje, usta, šablona šarenice), keyformovi, odskakanje lanaca, ZIP, analiza za sinkronizaciju usana, čitanje i odbijanje VRM 0.x / 1.0, skinning, morphovi i spring bones te ono što zapisuje VRM Add-on za Blender (kompresija navedena, ali ne korištena, `KHR_texture_transform`, uzorkivači). Uvoznik je provjeren na testnim ulazima izvornog uvoznika: pretvoreni `model.json` i slike podudaraju se.
 
 ## Poznate razlike i ograničenja
 
@@ -87,9 +92,10 @@ Provjereno na Linuxu: čitanje 21 priloženog lika i po 240 kadrova svakog (izra
 - Kod **VRM-a** skinning i morphovi računaju se na CPU-u i u svakom kadru zapisuju u LowLevelMesh. Za modele s jako puno vrhova koristite Release izgradnju.
 - **Praćenje lica** koristi ARKit (TrueDepth), pa nije dostupno na Macu ni na Vision Pro. Bez točaka usana otvorenost usta određuje se samo iz `jawOpen`.
 - **visionOS**: VRM je u prozoru visok oko 0,36 m.
+- **Uvezi**: čita samo datoteke i mape, ne URL-ove.
 
 ## Licenca
 
 - Kôd: Apache License 2.0, kao i LivLiv Player (`livlivIOSPlayer/Resources/Legal/`).
-- Priloženi likovi: Apache licenca na njih se **ne** primjenjuje. Samo nekomercijalna upotreba, uz navođenje autora. Kujira i Kujira Q su pod CC BY-NC-SA 4.0, a za Pen nisu dana nikakva prava. Prije distribucije pročitajte „Licence i zaštitni znakovi” u aplikaciji.
+- Priloženi likovi: Apache licenca na njih se **ne** primjenjuje. LivLiv Featured Characters License 1.1: besplatno uz navođenje izvora, komercijalno i kao pojedinac, ne kao tvrtka. Kujira i Kujira Q su pod CC BY-NC-SA 4.0, a za Pen nisu dana nikakva prava. Prije distribucije pročitajte „Licence i zaštitni znakovi” u aplikaciji.
 - Ime i logotip LivLiv nisu obuhvaćeni nijednom licencom.

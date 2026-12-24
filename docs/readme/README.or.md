@@ -19,11 +19,13 @@
 
 ## ବୈଶିଷ୍ଟ୍ୟ
 
-- **ଚରିତ୍ର**: 21ଟି ଅନ୍ତର୍ଭୁକ୍ତ ଚରିତ୍ର
+- **ଚରିତ୍ର**: 23ଟି ଅନ୍ତର୍ଭୁକ୍ତ ଚରିତ୍ର (LivLiv Player 0.7.4)
 - **ଇମ୍ପୋର୍ଟ କରନ୍ତୁ**: ଆପର Documents ଫୋଲ୍ଡରରେ ରଖିଥିବା ଫୋଲ୍ଡର କିମ୍ବା ଫାଇଲ ବାଛନ୍ତୁ। ଆପ ପ୍ରଥମେ ଯାଞ୍ଚ କରେ ଯେ ଏହା ଖୋଲିପାରିବ, ତାପରେ ଲୋଡ କରେ। ନ ପାରିଲେ, ଏକ ସତର୍କତା କାରଣକୁ ବାଛି ଓ କପି କରିହେବା ଭଳି ଟେକ୍ସଟ ଭ୍ୟୁରେ ଦେଖାଏ।
+- **ରୂପାନ୍ତର**: ସ୍ତରଯୁକ୍ତ `.psd`, `.k2d`, କିମ୍ବା ଅଂଶ-ଛବିର ଫୋଲ୍ଡର ବା ZIP ଥରେ Documents ରେ `.livliv` କୁ ରୂପାନ୍ତରିତ ହୋଇ ତା’ପରେ ଖୋଲେ।
 - Documents ଫୋଲ୍ଡର: iPhone, iPad ଓ Vision Pro ରେ ଫାଇଲ୍ସ › ମୋ iPhone ରେ › livlivIOSPlayer; Mac ରେ ଇମ୍ପୋର୍ଟ କରନ୍ତୁ ର “Finder ରେ Documents ଫୋଲ୍ଡର ଖୋଲନ୍ତୁ”। “ଅନ୍ୟ ସ୍ଥାନରୁ ବାଛନ୍ତୁ…” ଅନ୍ୟ ସ୍ଥାନର ଫୋଲ୍ଡର କିମ୍ବା ଫାଇଲ ଖୋଲେ।
 - ଭାବଭଙ୍ଗୀ, କ୍ରିୟା ଓ ଢୁଳାଇବା। ଚରିତ୍ର ପଏଣ୍ଟରକୁ ଅନୁସରଣ କରେ, ଦୋହଲୁଥିବା ଅଂଶ ଛୁଇଁଲେ ଡେଇଁଉଠେ, ଏବଂ ପିଞ୍ଚ କରି ଜୁମ କରିହେବ।
 - ମାଇକ୍ରୋଫୋନ କିମ୍ବା ଅଡିଓ ଫାଇଲରୁ **ଲିପ ସିଙ୍କ**, ଏବଂ TrueDepth ଥିବା iPhone କିମ୍ବା iPad ରେ **ମୁହଁ ଟ୍ରାକିଂ**
+- **କାର୍ଯ୍ୟଦକ୍ଷତା**: ଫ୍ରେମ୍ ରେଟ୍ (ସ୍ୱୟଂଚାଳିତ, ବ୍ୟାଟେରୀ ସଞ୍ଚୟ, ମାନକ, ମସୃଣ). ସ୍ୱୟଂଚାଳିତ ଏହାକୁ ଲୋ ପାୱାର ମୋଡରେ କିମ୍ବା ଡିଭାଇସ ଗରମ ହେଲେ କମାଏ, ଏବଂ ବହୁତ ଗରମ ହେଲେ ଇଫେକ୍ଟ ବନ୍ଦ କରେ।
 - **ସେଟିଂସ**: ଗତି, ରିଜୋଲ୍ୟୁସନ, ମୁହଁ ଟ୍ରାକିଂ, ଏବଂ ଓପନ ସୋର୍ସ ଲାଇସେନ୍ସ › “ଲାଇସେନ୍ସ ଓ ଟ୍ରେଡମାର୍କ”
 
 ## ସମର୍ଥିତ ଫର୍ମାଟ
@@ -31,6 +33,7 @@
 - LivLiv ମଡେଲ ଫୋଲ୍ଡର (`model.json` + `textures/`), `.livliv` / `.zip`
 - `.vrm` / `.glb` (VRM 0.x / 1.0), Blender ପାଇଁ VRM Add-on ଦ୍ୱାରା ଏକ୍ସପୋର୍ଟ ହୋଇଥିବା ଫାଇଲ ସହିତ
 - PNGTuber ଫୋଲ୍ଡର: `closed.png`, `open.png` (ଇଚ୍ଛାଧୀନ: `blink.png`, `blink-open.png`, `name.txt`)
+- ଆମଦାନୀ ବେଳେ ରୂପାନ୍ତରିତ: `.psd`, `.k2d`, `.mbtk`, `rig.json`, `rig_manifest.json`, `rig_config.json`, `project.json`, `model.js`, PNG
 
 ଯେଉଁ ଫାଇଲ ଚଳାଯାଇପାରିବ ନାହିଁ (ମେସ ନଥିବା VRM, Draco / Meshopt / KTX2 କମ୍ପ୍ରେସନ, ଅତି ବଡ଼ ଛବି) ତାହାକୁ କାରଣ ସହ ପ୍ରତ୍ୟାଖ୍ୟାନ କରାଯାଏ।
 
@@ -54,7 +57,8 @@ Config/                        Info.plist, macOS sandbox entitlements
 Packages/LivLivKit/            Swift package
   Sources/LivLivCore/          pure Swift: formats, rig, motion, lip sync, glTF/VRM
   Sources/LivLivKit/           Metal, RealityKit, audio, ARKit, SwiftUI views
-  Sources/LivLivSamples/       21 bundled characters (own license)
+  Sources/LivLivCore/Import/   importer: layered PSD, .k2d and part packages to LivLiv
+  Sources/LivLivSamples/       23 bundled characters (own license)
   Tests/LivLivCoreTests/       core tests (swift test)
 docs/readme/                   translations of this README
 ```
@@ -71,6 +75,7 @@ docs/readme/                   translations of this README
 | `png.ts` | `LivLivKit/CharacterStage.swift` |
 | `vrm.ts` (three.js, three-vrm) | `VRM/GLTF.swift`, `VRMModel.swift`, `VRMRig.swift`, `LivLivKit/VRMStageView.swift` |
 | `mark.ts`, `runtime/brand.ts` | `LivLivKit/Watermark.swift` |
+| `import.ts`, `import/*` | `LivLivCore/Import/*`, `LivLivKit/ImportCodec.swift`, `LivLivKit/CharacterImporter.swift` |
 
 ## ପରୀକ୍ଷା
 
@@ -79,7 +84,7 @@ cd Packages/LivLivKit
 swift test
 ```
 
-Linux ରେ ଯାଞ୍ଚ ହୋଇଛି: 21ଟି ଅନ୍ତର୍ଭୁକ୍ତ ଚରିତ୍ର ପଢ଼ିବା ଓ ପ୍ରତ୍ୟେକର 240 ଫ୍ରେମ ଚଳାଇବା (ଭାବଭଙ୍ଗୀ, କ୍ରିୟା, ପାଟି, ଆଇରିସ ଷ୍ଟେନସିଲ), keyforms, ଶିକୁଳିର ଡେଇଁବା, ZIP, ଲିପ ସିଙ୍କ ବିଶ୍ଳେଷଣ, VRM 0.x / 1.0 ପଢ଼ିବା ଓ ପ୍ରତ୍ୟାଖ୍ୟାନ, skinning, morphs ଓ spring bones, ଏବଂ Blender ପାଇଁ VRM Add-on ଯାହା ଲେଖେ (ନାମ ଥିବା କିନ୍ତୁ ବ୍ୟବହାର ହୋଇନଥିବା କମ୍ପ୍ରେସନ, `KHR_texture_transform`, samplers)।
+Linux ରେ ଯାଞ୍ଚ ହୋଇଛି: 23ଟି ଅନ୍ତର୍ଭୁକ୍ତ ଚରିତ୍ର ପଢ଼ିବା ଓ ପ୍ରତ୍ୟେକର 240 ଫ୍ରେମ ଚଳାଇବା (ଭାବଭଙ୍ଗୀ, କ୍ରିୟା, ପାଟି, ଆଇରିସ ଷ୍ଟେନସିଲ), keyforms, ଶିକୁଳିର ଡେଇଁବା, ZIP, ଲିପ ସିଙ୍କ ବିଶ୍ଳେଷଣ, VRM 0.x / 1.0 ପଢ଼ିବା ଓ ପ୍ରତ୍ୟାଖ୍ୟାନ, skinning, morphs ଓ spring bones, ଏବଂ Blender ପାଇଁ VRM Add-on ଯାହା ଲେଖେ (ନାମ ଥିବା କିନ୍ତୁ ବ୍ୟବହାର ହୋଇନଥିବା କମ୍ପ୍ରେସନ, `KHR_texture_transform`, samplers)। ଆମଦାନୀକାରୀକୁ ମୂଳ ଆମଦାନୀକାରୀର ନିଜ ପରୀକ୍ଷା ଇନପୁଟରେ ଯାଞ୍ଚ କରାଯାଇଛି: ରୂପାନ୍ତରିତ `model.json` ଓ ଛବି ମେଳ ଖାଏ।
 
 ## ଜଣାଥିବା ପାର୍ଥକ୍ୟ ଓ ସୀମା
 
@@ -87,9 +92,10 @@ Linux ରେ ଯାଞ୍ଚ ହୋଇଛି: 21ଟି ଅନ୍ତର୍ଭୁ�
 - **VRM** ରେ skinning ଓ morphs CPU ରେ ଗଣନା ହୋଇ ପ୍ରତି ଫ୍ରେମ LowLevelMesh ରେ ଲେଖାଯାଏ। ଅତି ଅଧିକ ଭର୍ଟେକ୍ସ ଥିବା ମଡେଲ ପାଇଁ Release ବିଲ୍ଡ ବ୍ୟବହାର କରନ୍ତୁ।
 - **ମୁହଁ ଟ୍ରାକିଂ** ARKit (TrueDepth) ବ୍ୟବହାର କରେ, ତେଣୁ Mac ଓ Vision Pro ରେ ଉପଲବ୍ଧ ନୁହେଁ। ଓଠର ଲ୍ୟାଣ୍ଡମାର୍କ ନଥିବାରୁ ପାଟି ଖୋଲିବା କେବଳ `jawOpen` ରୁ ସ୍ଥିର ହୁଏ।
 - **visionOS**: VRM ୱିଣ୍ଡୋରେ ପ୍ରାୟ 0.36 m ଉଚ୍ଚ ହୁଏ।
+- **ଇମ୍ପୋର୍ଟ କରନ୍ତୁ**: କେବଳ ଫାଇଲ ଓ ଫୋଲ୍ଡର ପଢ଼େ, URL ନୁହେଁ।
 
 ## ଲାଇସେନ୍ସ
 
 - କୋଡ: LivLiv Player ଭଳି Apache License 2.0 (`livlivIOSPlayer/Resources/Legal/`)।
-- ଅନ୍ତର୍ଭୁକ୍ତ ଚରିତ୍ର: ଏଗୁଡ଼ିକ ଉପରେ Apache ଲାଇସେନ୍ସ **ଲାଗୁ ହୁଏ ନାହିଁ**। କେବଳ ଅଣ-ବ୍ୟବସାୟିକ ବ୍ୟବହାର, ଶ୍ରେୟ ସହ। Kujira ଓ Kujira Q CC BY-NC-SA 4.0 ଅଧୀନରେ, ଏବଂ Pen ପାଇଁ କୌଣସି ଅଧିକାର ଦିଆଯାଇନାହିଁ। ବଣ୍ଟନ ପୂର୍ବରୁ ଆପରେ “ଲାଇସେନ୍ସ ଓ ଟ୍ରେଡମାର୍କ” ପଢ଼ନ୍ତୁ।
+- ଅନ୍ତର୍ଭୁକ୍ତ ଚରିତ୍ର: ଏଗୁଡ଼ିକ ଉପରେ Apache ଲାଇସେନ୍ସ **ଲାଗୁ ହୁଏ ନାହିଁ**। LivLiv Featured Characters License 1.1: ଶ୍ରେୟ ଦେଲେ ମାଗଣା, ବ୍ୟକ୍ତି ଭାବେ ବ୍ୟବସାୟିକ ବ୍ୟବହାର ମଧ୍ୟ, କମ୍ପାନୀ ଭାବେ ନୁହେଁ। Kujira ଓ Kujira Q CC BY-NC-SA 4.0 ଅଧୀନରେ, ଏବଂ Pen ପାଇଁ କୌଣସି ଅଧିକାର ଦିଆଯାଇନାହିଁ। ବଣ୍ଟନ ପୂର୍ବରୁ ଆପରେ “ଲାଇସେନ୍ସ ଓ ଟ୍ରେଡମାର୍କ” ପଢ଼ନ୍ତୁ।
 - LivLiv ନାମ ଓ ଲୋଗୋ କୌଣସି ଲାଇସେନ୍ସରେ ଅନ୍ତର୍ଭୁକ୍ତ ନୁହେଁ।

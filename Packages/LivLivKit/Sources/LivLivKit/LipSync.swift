@@ -47,9 +47,14 @@ public final class MicrophoneLipSync {
         }
     }
 
+    /// mouth sensitivity (default 1), times the character's own (its tuning's mouth, read each frame)
+    public var gain = 1.0
+
     private func read() -> Double {
         let now = CACurrentMediaTime(), dt = lastRead == 0 ? 1.0 / 60 : now - lastRead
         lastRead = now
+        let own = composer?.mouthGain ?? 1
+        meter.gain = gain * (own.isFinite && own >= 0 ? own : 1)
         return meter.read(dt)
     }
 
@@ -107,9 +112,17 @@ public final class ClipLipSync: NSObject, AVAudioPlayerDelegate {
         p.play()
     }
 
+    /// the track where the sound leaving the speakers is now: the player's time less the audio route's latency (a
+    /// Bluetooth headset hears it 100-250 ms later; the mouth waits for it)
     private func at(_ track: [Float]?) -> Double {
         guard let p = player, p.isPlaying, let track else { return 0 }
-        return SpeechTrack.value(track, at: p.currentTime)
+        #if os(iOS) || os(visionOS)
+        let lag = min(0.5, max(0, AVAudioSession.sharedInstance().outputLatency))
+        #else
+        let lag = 0.0
+        #endif
+        let t = p.currentTime - lag
+        return t < 0 ? 0 : SpeechTrack.value(track, at: t)
     }
 
     public func stop() {

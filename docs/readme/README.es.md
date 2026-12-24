@@ -19,11 +19,13 @@ Este proyecto lleva [LivLiv Player](https://github.com/livliv-dev/player), un re
 
 ## Funciones
 
-- **Personajes**: 21 personajes incluidos
+- **Personajes**: 23 personajes incluidos (LivLiv Player 0.7.4)
 - **Importar**: elige una carpeta o un archivo que hayas puesto en la carpeta Documents de la app. La app comprueba primero que puede abrirlo y luego lo carga. Si no puede, una alerta muestra el motivo en una vista de texto que puedes seleccionar y copiar.
+- **Conversión**: un `.psd` con capas, un `.k2d` o una carpeta o ZIP de imágenes de partes se convierte una vez en un `.livliv` en Documentos y luego se abre.
 - Carpeta Documents: en iPhone, iPad y Vision Pro, Archivos › En mi iPhone › livlivIOSPlayer; en Mac, «Abrir la carpeta Documents en el Finder» en Importar. «Elegir de otra ubicación…» abre una carpeta o un archivo de otro sitio.
 - Expresiones, acciones y cabezadas. El personaje sigue el puntero, las partes que se balancean rebotan al tocarlas y puedes pellizcar para ampliar.
 - **Sincronización labial** desde el micrófono o un archivo de audio, y **seguimiento facial** en un iPhone o iPad con TrueDepth
+- **Rendimiento**: Velocidad de fotogramas (Automático, Ahorro de batería, Estándar, Fluido). Automático la baja en el modo de bajo consumo o cuando el dispositivo se calienta, y desactiva los efectos cuando está caliente.
 - **Ajustes**: movimiento, resolución, seguimiento facial y Licencias de código abierto › «Licencias y marcas»
 
 ## Formatos compatibles
@@ -31,6 +33,7 @@ Este proyecto lleva [LivLiv Player](https://github.com/livliv-dev/player), un re
 - Carpeta de modelo LivLiv (`model.json` + `textures/`), `.livliv` / `.zip`
 - `.vrm` / `.glb` (VRM 0.x / 1.0), incluidos los archivos exportados con el VRM Add-on para Blender
 - Carpeta PNGTuber: `closed.png`, `open.png` (opcional: `blink.png`, `blink-open.png`, `name.txt`)
+- Convertidos al importar: `.psd`, `.k2d`, `.mbtk`, `rig.json`, `rig_manifest.json`, `rig_config.json`, `project.json`, `model.js`, PNG
 
 Un archivo que no se puede reproducir (un VRM sin malla, compresión Draco / Meshopt / KTX2, imágenes demasiado grandes) se rechaza indicando el motivo.
 
@@ -54,7 +57,8 @@ Config/                        Info.plist, macOS sandbox entitlements
 Packages/LivLivKit/            Swift package
   Sources/LivLivCore/          pure Swift: formats, rig, motion, lip sync, glTF/VRM
   Sources/LivLivKit/           Metal, RealityKit, audio, ARKit, SwiftUI views
-  Sources/LivLivSamples/       21 bundled characters (own license)
+  Sources/LivLivCore/Import/   importer: layered PSD, .k2d and part packages to LivLiv
+  Sources/LivLivSamples/       23 bundled characters (own license)
   Tests/LivLivCoreTests/       core tests (swift test)
 docs/readme/                   translations of this README
 ```
@@ -71,6 +75,7 @@ docs/readme/                   translations of this README
 | `png.ts` | `LivLivKit/CharacterStage.swift` |
 | `vrm.ts` (three.js, three-vrm) | `VRM/GLTF.swift`, `VRMModel.swift`, `VRMRig.swift`, `LivLivKit/VRMStageView.swift` |
 | `mark.ts`, `runtime/brand.ts` | `LivLivKit/Watermark.swift` |
+| `import.ts`, `import/*` | `LivLivCore/Import/*`, `LivLivKit/ImportCodec.swift`, `LivLivKit/CharacterImporter.swift` |
 
 ## Pruebas
 
@@ -79,7 +84,7 @@ cd Packages/LivLivKit
 swift test
 ```
 
-Comprobado en Linux: lectura de los 21 personajes incluidos y 240 fotogramas de cada uno (expresiones, acciones, boca, plantilla del iris), keyforms, rebote de cadenas, ZIP, análisis de sincronización labial, lectura y rechazo de VRM 0.x / 1.0, skinning, morphs y spring bones, y lo que escribe el VRM Add-on para Blender (compresión nombrada pero no usada, `KHR_texture_transform`, samplers).
+Comprobado en Linux: lectura de los 23 personajes incluidos y 240 fotogramas de cada uno (expresiones, acciones, boca, plantilla del iris), keyforms, rebote de cadenas, ZIP, análisis de sincronización labial, lectura y rechazo de VRM 0.x / 1.0, skinning, morphs y spring bones, y lo que escribe el VRM Add-on para Blender (compresión nombrada pero no usada, `KHR_texture_transform`, samplers). El importador se comprobó con las entradas de prueba del importador original: el `model.json` y las imágenes convertidos coinciden.
 
 ## Diferencias y límites conocidos
 
@@ -87,9 +92,10 @@ Comprobado en Linux: lectura de los 21 personajes incluidos y 240 fotogramas de 
 - En **VRM**, el skinning y los morphs se calculan en la CPU y se escriben en un LowLevelMesh en cada fotograma. Usa una compilación Release para modelos con muchísimos vértices.
 - El **seguimiento facial** usa ARKit (TrueDepth), así que no está disponible en Mac ni en Vision Pro. Sin puntos de referencia de los labios, la apertura de la boca sale solo de `jawOpen`.
 - **visionOS**: un VRM mide unos 0,36 m de alto en la ventana.
+- **Importar**: solo lee archivos y carpetas, no URL.
 
 ## Licencia
 
 - Código: Apache License 2.0, la misma que LivLiv Player (`livlivIOSPlayer/Resources/Legal/`).
-- Personajes incluidos: la licencia Apache **no** se aplica. Solo uso no comercial y con atribución. Kujira y Kujira Q son CC BY-NC-SA 4.0, y Pen no concede ningún derecho. Lee «Licencias y marcas» en la app antes de distribuirla.
+- Personajes incluidos: la licencia Apache **no** se aplica. LivLiv Featured Characters License 1.1: gratis con atribución, también para uso comercial como particular, no como empresa. Kujira y Kujira Q son CC BY-NC-SA 4.0, y Pen no concede ningún derecho. Lee «Licencias y marcas» en la app antes de distribuirla.
 - El nombre y el logotipo de LivLiv no están cubiertos por ninguna licencia.

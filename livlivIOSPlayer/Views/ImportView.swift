@@ -32,7 +32,10 @@ struct ImportView: View {
                 } header: {
                     Text(verbatim: "Documents")
                 } footer: {
-                    Text(hint)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(hint)
+                        Text("A layered .psd, a .k2d, or a folder or ZIP of part pictures is converted to a .livliv in Documents when you choose it.")
+                    }
                 }
                 Section {
                     Button { model.revealDocuments() } label: {

@@ -28,6 +28,7 @@ struct DocumentEntry: Identifiable, Hashable {
         switch url.pathExtension.lowercased() {
         case "vrm", "glb": return "cube"
         case "livliv", "zip": return "shippingbox"
+        case "psd", "k2d", "mbtk": return "square.3.layers.3d"
         default: return "doc"
         }
     }
@@ -43,12 +44,29 @@ final class AppModel: ObservableObject {
     @Published var micOn = false
     @Published var faceOn = false
     @Published var clipPlaying = false
+    /// a layered picture or part package being converted to a .livliv (Import), and its stop flag
+    @Published var converting = false
+    private var convertStop: StopFlag?
 
     @Published var idle = AppModel.stored("idle", true) { didSet { UserDefaults.standard.set(idle, forKey: "idle"); stage.composer.idle = idle } }
     @Published var talkMotion = AppModel.stored("talkMotion", 1.0) { didSet { UserDefaults.standard.set(talkMotion, forKey: "talkMotion") } }
     @Published var bounce = AppModel.stored("bounce", false) { didSet { UserDefaults.standard.set(bounce, forKey: "bounce") } }
     @Published var pixelRatio = AppModel.stored("pixelRatio", 2.0) { didSet { UserDefaults.standard.set(pixelRatio, forKey: "pixelRatio"); stage.maxPixelRatio = pixelRatio } }
     @Published var mirror = AppModel.stored("mirror", true) { didSet { UserDefaults.standard.set(mirror, forKey: "mirror") } }
+    /// how fast the stage draws (battery and heat against smoothness)
+    @Published var frameRateMode = FrameRateMode(rawValue: AppModel.stored("frameRateMode", FrameRateMode.auto.rawValue)) ?? .auto {
+        didSet { UserDefaults.standard.set(frameRateMode.rawValue, forKey: "frameRateMode"); stage.performance.mode = frameRateMode }
+    }
+    /// the effects the user turned on or off, over each character's own (a LivLiv character's tuning)
+    @Published var effectOverrides: [String: Bool] = (UserDefaults.standard.dictionary(forKey: "effectOverrides") as? [String: Bool]) ?? [:] {
+        didSet { UserDefaults.standard.set(effectOverrides, forKey: "effectOverrides"); applyEffects() }
+    }
+    /// the effects Settings lists, in order (Tuning.effectKeys)
+    static let effects: [(key: String, title: LocalizedStringKey)] = [
+        ("shading", "Shading"), ("bangsShadow", "Bangs shadow"), ("relief", "Facial relief"), ("hairWave", "Hair wave"),
+        ("lashBounce", "Eyelash bounce"), ("eyeJelly", "Soft eyes"), ("eyeShine", "Eye shine"), ("talkCoupling", "Expressive talking"),
+        ("fullBodyWave", "Full-body sway"),
+    ]
     var lastCharacter: String {
         get { UserDefaults.standard.string(forKey: "lastCharacter") ?? "k01" }
         set { UserDefaults.standard.set(newValue, forKey: "lastCharacter") }
@@ -68,6 +86,7 @@ final class AppModel: ObservableObject {
         forward = stage.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         stage.composer.idle = idle
         stage.maxPixelRatio = pixelRatio
+        stage.performance.mode = frameRateMode
         clip.onFinish = { [weak self] in self?.clipPlaying = false }
         prepareDocuments()
     }
@@ -132,6 +151,7 @@ final class AppModel: ObservableObject {
         Task {
             do {
                 try await stage.load(CharacterSource(kind: .livliv, url: c.folder, name: c.name), credit: c.credit, featured: true)
+                applyEffects()
                 currentFeatured = c.id
                 lastCharacter = c.id
             } catch { show(error, about: c.name) }
@@ -145,11 +165,59 @@ final class AppModel: ObservableObject {
             let scoped = securityScoped && url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
-                let source = try await Task.detached(priority: .userInitiated) { try CharacterInspector.inspect(url) }.value
+                let source: CharacterSource
+                do {
+                    source = try await Task.detached(priority: .userInitiated) { try CharacterInspector.inspect(url) }.value
+                } catch let e as LivLivError where [.notAModel, .missingFile, .invalid].contains(e.code) {
+                    // not a character the player opens as it is: a layered .psd, a .k2d or a part package converts once
+                    guard await Task.detached(priority: .userInitiated, operation: { CharacterImporter.importable(url) }).value else { throw e }
+                    try await convertAndOpen(url)
+                    return
+                }
                 try await stage.load(source)
+                applyEffects()
                 currentFeatured = nil
             } catch { show(error, about: url.lastPathComponent) }
         }
+    }
+
+    /// converts a layered picture or part package into a .livliv in Documents, opens it, and says how it went
+    private func convertAndOpen(_ url: URL) async throws {
+        let stop = StopFlag()
+        convertStop = stop
+        converting = true
+        defer { converting = false; convertStop = nil }
+        let into = Self.documentsURL
+        let result = try await Task.detached(priority: .userInitiated) {
+            try CharacterImporter.convert(url, into: into, cancelled: { stop.isSet })
+        }.value
+        refreshDocuments()
+        try await stage.load(CharacterSource(kind: .livlivPackage, url: result.package, name: result.package.deletingPathExtension().lastPathComponent))
+        applyEffects()
+        currentFeatured = nil
+        let r = result.report
+        var lines = [String(localized: "Saved to Documents as \(result.package.lastPathComponent).")]
+        lines.append(String(localized: "Source") + ": " + r.sourceLabel)
+        lines.append(String(localized: "Layers") + ": \(r.inputLayers) → \(r.outputLayers)")
+        lines.append(String(localized: "Compatibility") + ": \(r.score)/100")
+        let notes = r.diagnostics.filter { $0.level != .info }.map { "• " + $0.message } + r.fixesApplied.map { "• " + $0 }
+        if !notes.isEmpty { lines.append("\n" + String(localized: "Notes") + ":\n" + notes.prefix(20).joined(separator: "\n")) }
+        failure = Failure(title: String(localized: "Converted to LivLiv"), message: lines.joined(separator: "\n"))
+    }
+
+    func cancelConversion() { convertStop?.set() }
+
+    // MARK: Effects
+
+    /// whether an effect plays on the character now (its own setting, or the user's over it)
+    func effectOn(_ key: String) -> Bool { (stage.tuning[key] ?? 0) > 0 }
+    func setEffect(_ key: String, _ on: Bool) { effectOverrides[key] = on }
+    /// the user's effects over the loaded character's own settings
+    func applyEffects() {
+        guard stage.kind == .livliv || stage.kind == .livlivPackage else { return }
+        var t = stage.ownTuning
+        for (k, on) in effectOverrides { t[k] = on ? 1 : 0 }
+        stage.setTuning(t)
     }
 
     // MARK: Lip sync and tracking
@@ -227,4 +295,12 @@ final class AppModel: ObservableObject {
             + String(localized: "Details") + ":\n" + detail + "\n\n" + String(localized: "Error code") + ": " + code
         failure = Failure(title: String(localized: "Can't Open"), message: message)
     }
+}
+
+/// a stop request a background conversion reads between its steps
+final class StopFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+    var isSet: Bool { lock.lock(); defer { lock.unlock() }; return value }
+    func set() { lock.lock(); value = true; lock.unlock() }
 }

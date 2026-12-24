@@ -17,17 +17,7 @@ private func noise(_ t: Double, _ seed: Double) -> Double {
 }
 private func fbm(_ t: Double, _ seed: Double) -> Double { noise(t, seed) * 0.7 + noise(t * 2.3, seed + 17) * 0.3 }
 
-typealias Track = [(Double, Double)]
-private func sample(_ k: Track, _ t: Double) -> Double {
-    if t <= k[0].0 { return k[0].1 }
-    let n = k.count - 1
-    if t >= k[n].0 { return k[n].1 }
-    var i = 0
-    while t > k[i + 1].0 { i += 1 }
-    func slope(_ j: Int) -> Double { j <= 0 || j >= n ? 0 : (k[j + 1].1 - k[j - 1].1) / (k[j + 1].0 - k[j - 1].0) }
-    let h = k[i + 1].0 - k[i].0, u = (t - k[i].0) / h, u2 = u * u, u3 = u2 * u
-    return (2 * u3 - 3 * u2 + 1) * k[i].1 + (u3 - 2 * u2 + u) * slope(i) * h + (-2 * u3 + 3 * u2) * k[i + 1].1 + (u3 - u2) * slope(i + 1) * h
-}
+private func sample(_ k: Track, _ t: Double) -> Double { sampleTrack(k, t) }
 
 enum MoveTrack: String { case angleX, angleY, angleZ, bodyX, bodyZ, eyeBallX, eyeBallY, eye, brow, breath }
 struct IdleMove { let dur: Double; let tracks: [MoveTrack: Track] }
@@ -82,9 +72,13 @@ public final class LivelyIdle {
     var blinkT = -1.0, blinkAt = -99.0
     public var look = (x: 0.0, y: 0.0)
     public var blinkRate = 1.0
+    /// how long each blink holds the eyes shut (s): blinkHold goes with Puppet.blinkHandover; 0: as before
+    public var blinkHold = 0.0
     var nextSaccade = 1.0
     var gaze = (x: 0.0, y: 0.0)
     public var busy = false
+    /// set while a pointer holds a soft part (Puppet.touching): as busy, and the pointer follow stays where it went down
+    public var hold = false
     public var moves = 1.0
     public var style = IdleStyle()
     public var shown = (x: 0.0, z: 0.0)
@@ -116,6 +110,23 @@ public final class LivelyIdle {
     }
     private func random() -> Double { rng.unit() }
 
+    /// the springs at rest at a pose's head and body, the body's follow of the head let go: an idle motion that was off
+    /// goes on from that pose rather than from where it stopped
+    public func startFrom(_ P: Params) {
+        for k in SK.allCases {
+            let v: Double
+            switch k { case .angleX: v = P.angleX; case .angleY: v = P.angleY; case .angleZ: v = P.angleZ; case .bodyX: v = P.bodyX; case .bodyZ: v = P.bodyZ }
+            s[k] = (v, 0)
+        }
+        aim = nil
+        fol = (0, 0, 0, 0)
+        // the breath goes on from the pose's, breathing in
+        let b = clamp(P.breath, 0, 1)
+        var lo = 0.0, hi = 1.0
+        for _ in 0..<24 { let m = (lo + hi) / 2; if smooth(0, 1, m) < b { lo = m } else { hi = m } }
+        breathPhase = 0.4 * lo
+    }
+
     private func breath(_ dt: Double) -> Double {
         breathPhase += dt / breathPeriod
         if breathPhase >= 1 { breathPhase -= 1; breathPeriod = 3.2 + random() * 1.4 }
@@ -128,7 +139,7 @@ public final class LivelyIdle {
         let st = style
         let A = st.attend && !tracked
         if A { attend(t, dt) }
-        let quiet = busy || (A && att.engaged)
+        let quiet = busy || hold || (A && att.engaged)
         if var m = move {
             m.t += dt
             if quiet { m.fade = max(0, m.fade - dt / 0.4) }
@@ -154,9 +165,8 @@ public final class LivelyIdle {
         if blinkT < 0 && t > nextBlink { blinkT = 0; blinkAt = t }
         if blinkT >= 0 {
             blinkT += dt
-            let b = blinkT / 0.075
-            open = clamp(b < 1 ? 1 - b : b < 2.6 ? (b - 1) / 1.6 : 1, 0, 1)
-            if b >= 2.6 {
+            open = blinkOpen(blinkT, hold: blinkHold)
+            if blinkOver(blinkT, hold: blinkHold) {
                 blinkT = -1
                 if !double && random() < 0.18 { double = true; nextBlink = t + 0.08 }
                 else { double = false; nextBlink = t + (1.8 + random() * 3.8) / max(0.2, blinkRate) }
@@ -231,7 +241,7 @@ public final class LivelyIdle {
         P.breath = clamp(mv(.breath, breath(dt)), 0, 1)
         let bt = (A ? attendBrow(t) : L.y > 0.4 ? 0.5 : 0) - (1 - open) * 0.15 + mv(.brow)
         P.browLY += (bt - P.browLY) * min(1, dt * 10); P.browRY = P.browLY
-        if A { P.smile = t >= att.smile && t < att.smile + 1.6 ? 1 : 0; smiling = P.smile > 0 }
+        if A { P.smile = faceFree && t >= att.smile && t < att.smile + 1.6 ? 1 : 0; smiling = P.smile > 0 }
         else if smiling { P.smile = 0; smiling = false }
     }
 
@@ -252,7 +262,7 @@ public final class LivelyIdle {
             att.since = t; att.engaged = engaged
         }
         let sm = style.smile
-        if onFace && t - att.moved > 1.2 && sm > 0 && faceFree && !busy && t - att.smiled > 25 && t > att.smile + 1.6 {
+        if onFace && t - att.moved > 1.2 && sm > 0 && faceFree && !busy && !hold && t - att.smiled > 25 && t > att.smile + 1.6 {
             if att.smiled < 0 || random() < sm { att.smile = t }
             att.smiled = t
         }
@@ -286,24 +296,42 @@ public final class IdleController {
 
     public init(seed: UInt64 = UInt64.random(in: 0...UInt64.max)) { lv = LivelyIdle(seed: seed) }
 
-    public func apply(_ out: inout Params, _ t: Double, _ dt: Double, busy: Bool, tracked: Bool, faceFree: Bool) {
-        lv.busy = busy; lv.tracked = tracked; lv.faceFree = faceFree
+    /// the idle motion went on again (resume): the pose it took over from, and when
+    private var resumed: (from: Params, t: Double)?
+    static let resumeTime = 0.4
+
+    public func apply(_ out: inout Params, _ t: Double, _ dt: Double, busy: Bool, tracked: Bool, faceFree: Bool, hold: Bool = false) {
+        lv.busy = busy; lv.tracked = tracked; lv.faceFree = faceFree; lv.hold = hold
         lv.look = turn
         lv.apply(&P, t, dt)
-        for k in Self.keys { out[k] = P[k] }
+        let x = resumed.map { min(1, max(0, (t - $0.t) / Self.resumeTime)) } ?? 1, w = x * x * (3 - 2 * x)
+        if let r = resumed, w < 1 {
+            for k in Self.keys { out[k] = r.from[k] + (P[k] - r.from[k]) * w }
+        } else {
+            resumed = nil
+            for k in Self.keys { out[k] = P[k] }
+        }
         out.smile = max(out.smile, P.smile)
+    }
+
+    /// The idle motion goes on again after frames drawn without it: from `from`, its springs at rest there, easing into
+    /// its own motion over 0.4 s instead of jumping to where it stopped
+    public func resume(_ from: Params, _ t: Double) {
+        lv.startFrom(from)
+        for k in [ParamKey.eyeBallX, .eyeBallY, .browLY, .browRY] { P[k] = from[k] }
+        resumed = (from, t)
     }
 
     public func shown(_ P: Params) { lv.shown = (P.angleX, P.angleZ) }
 
     /// the pointer at (u, v), shares of the view from its top-left; `head`: where the face is drawn
     public func pointer(u: Double, v: Double, head: HeadOnView, on: Bool) {
-        if held { return }
+        if held || lv.hold { return }
         lv.pointer = (clamp((u - head.x) * 2, -1, 1), clamp(-(v - head.y) * 1.6, -1, 1), hypot((u - head.x) / head.rx, (v - head.y) / head.ry), on, lv.pointer.keep)
         if on { turn = (clamp((u - 0.5) * 2, -1, 1), clamp(-(v - 0.3) * 1.6, -1, 1)) }
     }
 
-    public func leave() { if !held { lv.pointer.on = false }; turn = (0, 0) }
+    public func leave() { if !held && !lv.hold { lv.pointer.on = false }; turn = (0, 0) }
 
     /// looks toward (x, y), each -1..1 from the view's center (y up); nil goes back to following the pointer
     public func lookAt(_ x: Double?, _ y: Double, head: HeadOnView) {

@@ -4,21 +4,22 @@ This page sums up the licenses of the code and characters in livlivIOSPlayer, an
 
 ## 1. This app's code
 
-- livlivIOSPlayer is a Swift port of LivLiv Player (https://github.com/livliv-dev/player, version 0.3.0, commit 011b1f5).
+- livlivIOSPlayer is a Swift port of LivLiv Player (https://github.com/livliv-dev/player, version 0.7.4, commit 1c03f9e).
 - The original LivLiv Player code is distributed under the **Apache License 2.0**. Copyright 2026 LivLiv. Under its terms, this app comes with the license text and the NOTICE.
-- **Notice of changes (Apache License 2.0, section 4):** the original's TypeScript runtime (the model format, the automatic rig, physics, idle motion, lip-sync analysis, expressions and actions) was rewritten in Swift. The WebGL2 renderer was reimplemented on Metal. VRM drawing, which used three.js and @pixiv/three-vrm, was replaced by our own glTF/VRM loader on RealityKit. MediaPipe face tracking was replaced by ARKit face tracking.
+- **Notice of changes (Apache License 2.0, section 4):** the original's TypeScript runtime (the model format, the automatic rig, physics, idle motion, lip-sync analysis, expressions and actions) was rewritten in Swift. The WebGL2 renderer was reimplemented on Metal. VRM drawing, which used three.js and @pixiv/three-vrm, was replaced by our own glTF/VRM loader on RealityKit. MediaPipe face tracking was replaced by ARKit face tracking. The importer for layered part packages (layered PSD, .k2d and part-list folders) was rewritten in Swift, decoding and encoding pictures with ImageIO instead of the browser's canvas. Frame pacing was added that lowers the frame rate and effects for battery and heat (Low Power Mode, thermal state).
 - The Apple frameworks this app uses (SwiftUI, Metal, RealityKit, AVFoundation, ARKit, ImageIO and others) are part of Apple's SDK, not separate open source components. The app includes no third-party open source libraries.
 
-## 2. Bundled characters (21)
+## 2. Bundled characters (23)
 
 The bundled characters are **not covered by the Apache License.**
 
-### LivLiv Featured Characters License 1.0 (18 characters: all but Kujira, Kujira Q and Pen)
+### LivLiv Featured Characters License 1.1 (20 characters: all but Kujira, Kujira Q and Pen)
 
-- **Allowed:** free non-commercial use (personal streams, videos, demos, learning, tests, research, open source projects) and changes for your own use
-- **Credit required:** "Characters: LivLiv (livliv.ai)"
-- **Not allowed:** selling, distributing the characters or their textures on their own (changed versions included), commercial use (ads, product promotion, paid apps or services, merchandise), training or fine-tuning AI models, use in sexual, violent, discriminatory, fraudulent or political-propaganda content
-- **Redistribution:** only unchanged, with the license, together with the LivLiv Stage or LivLiv Player repository (or a fork). To distribute this app (the App Store, say), or to put the characters in an app with a price, ads or in-app purchases, **get permission from LivLiv (admin@livliv.ai) first, or take the bundled characters out.**
+- **Allowed:** free use in LivLiv Stage, LivLiv Player or other software (personal streams, videos, demos, learning, tests, research, open source projects) and changes for your own use
+- **Commercial use as an individual (new in 1.1):** platform income from your streams and videos (ad revenue, tips, memberships), sponsored content and affiliate sales, paid content, or as part of a game or app you sell, shipped inside that work
+- **Credit:** "Characters: LivLiv (livliv.ai)" — asked for, and required for commercial use
+- **Not allowed:** selling the character assets themselves (the characters or their textures on their own, changed or not, or merchandise made from them), commercial use as a company or organization (advertising, product promotion, paid apps or services; ask by email first), registering a character as a trademark or claiming it as yours alone, training or fine-tuning AI models or generating other characters with them, use in sexual, violent, discriminatory, fraudulent or political-propaganda content
+- **Redistribution:** unchanged, with the license, as part of the LivLiv Stage or LivLiv Player repository (or a fork). If this app is distributed (the App Store, say) by a company or organization, **get permission from LivLiv (admin@livliv.ai) first, or take the bundled characters out.**
 - **Mascot:** Nana (d03, d03ft) is LivLiv's mascot. Nana may not represent you or any other product, service or brand, nor suggest that LivLiv endorses or sponsors you.
 
 ### Characters from other people's work

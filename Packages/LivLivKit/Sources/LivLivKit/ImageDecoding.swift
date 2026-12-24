@@ -11,7 +11,9 @@ public struct DecodedImage: @unchecked Sendable {
     public let height: Int
     /// width * height * 4, premultiplied RGBA
     public let premultiplied: [UInt8]
-    public let cgImage: CGImage
+    /// the picture as a CGImage (a VRM's textures go to RealityKit as one), made when asked for: a LivLiv model's
+    /// pictures go straight to Metal, and a copy of each kept alongside doubled the memory a load took at its peak
+    public var cgImage: CGImage { ImageDecoder.cgImage(premultiplied, width, height) }
 
     /// the straight-alpha pixels (what the browser's getImageData gives)
     public func straight() -> RGBAImage {
@@ -52,13 +54,16 @@ public enum ImageDecoder {
             return true
         }
         guard ok else { throw LivLivError(.invalid, "LivLiv: \(name) could not be decoded") }
-        let cg = px.withUnsafeBytes { buf -> CGImage? in
-            guard let provider = CGDataProvider(data: Data(buf) as CFData) else { return nil }
-            return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: space,
-                           bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue),
-                           provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
-        } ?? img
-        return DecodedImage(width: w, height: h, premultiplied: px, cgImage: cg)
+        return DecodedImage(width: w, height: h, premultiplied: px)
+    }
+
+    /// premultiplied RGBA8 bytes as a CGImage (a copy of them)
+    static func cgImage(_ px: [UInt8], _ w: Int, _ h: Int) -> CGImage {
+        let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        let provider = px.withUnsafeBytes { CGDataProvider(data: Data($0) as CFData)! }
+        return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: space,
+                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue),
+                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)!
     }
 
     /// a picture's size from its header alone (nothing decoded)
